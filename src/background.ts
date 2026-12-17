@@ -736,7 +736,32 @@ async function evalInPage(code:string){
  catch(e:any){const msg=e?.name?e.name+': '+e.message:String(e);const blocked=e instanceof EvalError||/unsafe-eval|Content Security Policy/i.test(msg);return {ok:false,error:msg,logs,blocked};}
  finally{for(const k of Object.keys(orig))c[k]=orig[k];}
 }
-async function runSnippet(tabId:number,code:string,language:string){
+// Snippets with "Run on every page load": the UI mirrors them into chrome.storage.local.
+function snippetUrlMatches(url:string,pattern?:string){
+ const pats=String(pattern||'').split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);if(!pats.length)return true;
+ const bare=url.replace(/^[a-z]+:\/\//i,'');
+ const esc=(p:string)=>p.split('').map(c=>'.+?^${}()|[]\\/'.includes(c)?'\\'+c:c==='*'?'.*':c).join('');
+ return pats.some(p=>{const re=new RegExp('^'+esc(p)+'$','i');return re.test(url)||re.test(bare)||re.test(bare.replace(/\/$/,''))||(!p.includes('/')&&!p.includes('*')&&(()=>{try{const h=new URL(url).hostname;return h===p||h.endsWith('.'+p)}catch{return false}})());});
+}
+const autoRanFor=new Map<number,string>();
+chrome.tabs.onUpdated.addListener((tabId,change,tab)=>{
+ // A new document starts with 'loading'; 'complete' can repeat for the same document (iframes), so run once per load.
+ if(change.status==='loading'){autoRanFor.delete(tabId);return;}
+ if(change.status!=='complete'||!/^https?:/.test(tab.url||''))return;
+ if(autoRanFor.has(tabId))return;autoRanFor.set(tabId,tab.url||'');
+ void chrome.storage.local.get({devtoolkitAutoSnippets:[],devtoolkitAutoSnippetLog:[]}).then(async st=>{
+  const list=(st.devtoolkitAutoSnippets as any[]).filter(s=>s&&s.code&&snippetUrlMatches(tab.url!,s.urlPattern));if(!list.length)return;
+  const log:any[]=Array.isArray(st.devtoolkitAutoSnippetLog)?st.devtoolkitAutoSnippetLog:[];
+  for(const s of list){
+   const lang=String(s.language||'javascript').toLowerCase();
+   let r:any;try{r=await runSnippet(tabId,s.code,lang==='css'?'css':'javascript',false);}catch(e){r={ok:false,error:String(e instanceof Error?e.message:e)}}
+   log.unshift({id:s.id,name:s.name,url:tab.url,ok:Boolean(r?.ok),error:r?.ok?undefined:String(r?.error||'Failed'),at:Date.now()});
+  }
+  await chrome.storage.local.set({devtoolkitAutoSnippetLog:log.slice(0,40)});
+ });
+});
+chrome.tabs.onRemoved.addListener(tabId=>autoRanFor.delete(tabId));
+async function runSnippet(tabId:number,code:string,language:string,allowDebugger=true){
  if(language==='css'){await chrome.scripting.insertCSS({target:{tabId,allFrames:false},css:code});return {ok:true};}
  if(language==='css-remove'){await chrome.scripting.removeCSS({target:{tabId,allFrames:false},css:code});return {ok:true};}
  const [res]=await chrome.scripting.executeScript({target:{tabId},world:'MAIN',func:evalInPage,args:[code]});
