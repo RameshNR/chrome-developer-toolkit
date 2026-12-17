@@ -111,13 +111,13 @@ chrome.contextMenus.onClicked.addListener((info: chrome.contextMenus.OnClickData
 chrome.runtime.onMessage.addListener((rawMessage: unknown, sender, sendResponse) => {
   const message = rawMessage as WorkflowMessage;
   if(message.type==='WORKFLOW_RECORDING_STARTED'&&sender.tab?.id!==undefined){
-    void chrome.storage.local.set({workflowRecordingTabId:sender.tab.id,recording:true});
+    const recTab=sender.tab.id;void chrome.storage.local.set({workflowRecordingTabId:recTab,recording:true}).then(()=>pushHookFlags(recTab));
     sendResponse({ok:true});return;
   }
   if(message.type==='WORKFLOW_RECORDING_STOPPED'&&sender.tab?.id!==undefined){
     void chrome.storage.local.get('workflowRecordingTabId').then(state=>{
       if(state.workflowRecordingTabId===sender.tab!.id)return chrome.storage.local.remove('workflowRecordingTabId');
-    }).then(()=>chrome.storage.local.set({recording:false}));
+    }).then(()=>chrome.storage.local.set({recording:false})).then(()=>pushHookFlags(sender.tab!.id!));
     sendResponse({ok:true});return;
   }
   if(message.type==='WORKFLOW_RECORDING_STATUS'){
@@ -150,6 +150,29 @@ chrome.runtime.onMessage.addListener((rawMessage: unknown, sender, sendResponse)
     .catch((error: unknown) => sendResponse({ ok: false, error: String(error) }));
   return true;
 });
+
+// Flags for DevToolkit's page script (src/listeners.ts): record responses, record dialogs, answer dialogs during a replay.
+const hookReplay=new Map<number,{queue:any[];unexpected:string[]}>();
+async function pushHookFlags(tabId:number):Promise<boolean>{
+ const st=await chrome.storage.local.get({devtoolkitNetworkCaptureActive:false,devtoolkitNetworkCaptureTab:null,workflowRecordingTabId:null});
+ const rp=hookReplay.get(tabId);
+ const flags={net:Boolean(st.devtoolkitNetworkCaptureActive&&st.devtoolkitNetworkCaptureTab===tabId),rec:st.workflowRecordingTabId===tabId,replay:Boolean(rp),queue:rp?rp.queue.slice():[]};
+ try{
+  await chrome.scripting.executeScript({target:{tabId,allFrames:true},world:'MAIN',injectImmediately:true,args:[flags],
+   func:(f:any)=>{(window as any).__dtkFlags=f;window.postMessage({__dtkCtl:1,op:'flags'},'*');}});
+  return true;
+ }catch{return false;}
+}
+async function hookWanted(tabId:number){
+ if(hookReplay.has(tabId))return true;
+ const st=await chrome.storage.local.get({devtoolkitNetworkCaptureActive:false,devtoolkitNetworkCaptureTab:null,workflowRecordingTabId:null});
+ return (st.devtoolkitNetworkCaptureActive&&st.devtoolkitNetworkCaptureTab===tabId)||st.workflowRecordingTabId===tabId;
+}
+chrome.tabs.onUpdated.addListener((tabId,change)=>{
+ if(change.status!=='loading'&&change.status!=='complete')return;
+ void hookWanted(tabId).then(want=>{if(want)return pushHookFlags(tabId);});
+});
+chrome.tabs.onRemoved.addListener(tabId=>{void chrome.storage.local.get('devtoolkitNetworkCaptureTab').then(st=>{if(st.devtoolkitNetworkCaptureTab===tabId)return chrome.storage.local.set({devtoolkitNetworkCaptureActive:false,devtoolkitNetworkCaptureTab:null});});});
 
 async function waitForTabComplete(tabId:number,timeoutMs=20000):Promise<void>{
  const tab=await chrome.tabs.get(tabId);if(tab.status==='complete')return;
@@ -209,6 +232,7 @@ async function runWorkflow(
   await ensureWorkflowContent(tabId);
   await chrome.storage.local.set({ workflowRun: { workflowId: workflow.id, index: 0, tabId, steps, environment, status:'running' } });
   const warnings:string[]=[];
+  hookReplay.set(tabId,{queue:[],unexpected:[]});await pushHookFlags(tabId);
   try{
    for (let index = 0; index < steps.length; index += 1) {
     const step = steps[index];
@@ -218,6 +242,27 @@ async function runWorkflow(
     if (step.action === 'click' && /datepicker|calendar|ui-state-default/i.test(String(step.selector||''))) {
       const typedLater = steps.slice(index + 1, index + 5).some((n: any) => n.action === 'input' && (n.fallbackFor === 'picker' || /date|depart|return|check/i.test(String(n.selector||''))));
       if (typedLater) continue;
+    }
+    if ((step as any).action === 'dialog') {
+      // The step before this one opened the dialog; its answer was queued in advance.
+      const st=hookReplay.get(tabId)!;const until=Date.now()+5000;
+      while(st.queue.length&&Date.now()<until)await new Promise(r=>setTimeout(r,150));
+      if(st.queue.length){warnings.push(`Step ${index+1}: the page did not show the expected ${(step as any).dialog||'alert'} "${String((step as any).message||'').slice(0,60)}".`);st.queue.length=0;await pushHookFlags(tabId);}
+      continue;
+    }
+    if ((step as any).action === 'reload') {
+      await chrome.tabs.reload(tabId);
+      await new Promise(r=>setTimeout(r,400));
+      await waitForTabComplete(tabId,25000);
+      await ensureWorkflowContent(tabId);
+      await pushHookFlags(tabId);
+      continue;
+    }
+    {
+      // Queue the answers for dialogs this step will open, so the page is never blocked by one.
+      const answers:any[]=[];for(let j=index+1;j<steps.length&&(steps[j] as any).action==='dialog';j++){const d:any=steps[j];answers.push({accept:d.accept!==false,value:d.value});}
+      const st=hookReplay.get(tabId)!;
+      if(answers.length||st.queue.length){st.queue=answers;await pushHookFlags(tabId);}
     }
     if (step.action === 'wait') {
       await new Promise<void>(resolve => setTimeout(resolve, step.waitMs ?? 500));
@@ -268,6 +313,8 @@ async function runWorkflow(
     if(result.warning)warnings.push(`Step ${index+1} (${step.action} ${step.selector}): ${result.warning}`);
     if(step.action==='click')await settleAfterWorkflowClick(tabId,beforeActionTab.url||'');
    }
+   const unexpected=hookReplay.get(tabId)?.unexpected||[];
+   if(unexpected.length)warnings.push(`Answered ${unexpected.length} dialog(s) that were not recorded: ${unexpected.join('; ')}`);
    const completed={workflowId:workflow.id,tabId,status:warnings.length?'completed-with-warnings':'completed',completedAt:Date.now(),stepCount:steps.length,warnings};
    await chrome.storage.local.set({workflowRun:completed,workflowLastRun:completed});
    await chrome.storage.local.remove('workflowRun');
@@ -275,7 +322,7 @@ async function runWorkflow(
    const failed={workflowId:workflow.id,tabId,status:'failed',error:String(error),failedAt:Date.now(),stepsCompleted:(await chrome.storage.local.get('workflowRun')).workflowRun?.index??0};
    await chrome.storage.local.set({workflowRun:failed,workflowLastRun:failed});
    throw error;
-  }
+  }finally{hookReplay.delete(tabId);await pushHookFlags(tabId).catch(()=>false);}
 }
 
 
@@ -285,7 +332,7 @@ type NetworkEntry = {
   statusCode?:number; statusLine?:string; durationMs?:number; error?:string; tabId:number;
   fileName?:string; mimeType?:string; requestHeaders?:Record<string,string>;
   responseHeaders?:Record<string,string>; requestBody?:string; responseBody?:string;
-  bodyEncoding?:string; bodyTruncated?:boolean; responseSize?:number; initiator?:string; remoteIPAddress?:string; remotePort?:number; referrerPolicy?:string;
+  bodyEncoding?:string; bodyTruncated?:boolean; fromPage?:boolean; responseSize?:number; initiator?:string; remoteIPAddress?:string; remotePort?:number; referrerPolicy?:string;
 };
 type CdpRequest = {
   requestId:string; url:string; method:string; type:string; startedAt:number; wallTime:number; tabId:number;
@@ -343,7 +390,10 @@ function persistNetwork(entry: NetworkEntry) {
         match=i;nearest=delta;
       }
     }
-    if(match>=0)existing[match]={...existing[match],...normalized,
+    if(match>=0&&normalized.fromPage){const p=existing[match];existing[match]={...p,responseBody:normalized.responseBody??p.responseBody,bodyEncoding:normalized.bodyEncoding??p.bodyEncoding,bodyTruncated:normalized.bodyTruncated??p.bodyTruncated,
+      requestBody:p.requestBody??normalized.requestBody,mimeType:p.mimeType||normalized.mimeType,statusCode:p.statusCode??normalized.statusCode,statusLine:p.statusLine||normalized.statusLine,
+      responseHeaders:p.responseHeaders&&Object.keys(p.responseHeaders).length?p.responseHeaders:normalized.responseHeaders,durationMs:p.durationMs??normalized.durationMs,fromPage:true};}
+    else if(match>=0)existing[match]={...existing[match],...normalized,
       requestHeaders:normalized.requestHeaders||existing[match].requestHeaders,
       responseHeaders:normalized.responseHeaders||existing[match].responseHeaders,
       requestBody:normalized.requestBody??existing[match].requestBody,
@@ -446,37 +496,39 @@ chrome.runtime.onMessage.addListener((raw:unknown,sender,sendResponse)=>{
  if(msg.type==='NETWORK_CAPTURE_START'){
   const tabId=msg.tabId??sender.tab?.id;
   if(tabId===undefined){sendResponse({ok:false,error:'No active website tab.'});return;}
-  (async()=>{
-   try{
-    if(!debuggerTabs.has(tabId)){await chrome.debugger.attach({tabId},'1.3');debuggerTabs.add(tabId);}
-    await chrome.debugger.sendCommand({tabId},'Network.enable',{
-      maxTotalBufferSize:100000000,maxResourceBufferSize:10000000,
-      maxPostDataSize:5000000,enableDurableMessages:true
-    });
-    await chrome.debugger.sendCommand({tabId},'Network.setCacheDisabled',{cacheDisabled:true});
-    await chrome.debugger.sendCommand({tabId},'Network.setBypassServiceWorker',{bypass:true});
-    await chrome.storage.local.set({devtoolkitNetworkCaptureTab:tabId,devtoolkitNetworkCaptureActive:true});
-    if((msg as any).reload)await chrome.tabs.reload(tabId);
-    sendResponse({ok:true,tabId});
-   }catch(e){
-    if(debuggerTabs.has(tabId)){try{await chrome.debugger.detach({tabId});}catch{}debuggerTabs.delete(tabId);}
-    sendResponse({ok:false,error:`Could not start detailed capture: ${String(e)}. Close Chrome DevTools for this tab, then try again.`});
-   }
+  // Response bodies come from DevToolkit's page script (fetch and XHR), so no debugger and no reload.
+  void (async()=>{
+   const prev=(await chrome.storage.local.get('devtoolkitNetworkCaptureTab')).devtoolkitNetworkCaptureTab;
+   await chrome.storage.local.set({devtoolkitNetworkCaptureTab:tabId,devtoolkitNetworkCaptureActive:true});
+   if(typeof prev==='number'&&prev!==tabId)await pushHookFlags(prev);
+   const ok=await pushHookFlags(tabId);
+   sendResponse(ok?{ok:true,tabId}:{ok:false,error:'DevToolkit cannot record responses on this page (Chrome pages and the Web Store are blocked).'});
   })();return true;
  }
  if(msg.type==='NETWORK_CAPTURE_STOP'){
   const tabId=msg.tabId;
   void (async()=>{
-   try{
-    if(tabId!==undefined&&debuggerTabs.has(tabId)){
-      try{await chrome.debugger.detach({tabId});}catch{}
-      debuggerTabs.delete(tabId);
-      for(const [id,request] of cdpPending) if(request.tabId===tabId) cdpPending.delete(id);
-    }
-    await chrome.storage.local.set({devtoolkitNetworkCaptureActive:false,devtoolkitNetworkCaptureTab:null});
-    sendResponse({ok:true});
-   }catch(error){sendResponse({ok:false,error:String(error)});}
+   await chrome.storage.local.set({devtoolkitNetworkCaptureActive:false,devtoolkitNetworkCaptureTab:null});
+   if(typeof tabId==='number')await pushHookFlags(tabId);
+   sendResponse({ok:true});
   })();return true;
+ }
+ if(msg.type==='PAGE_HOOK_EVENT'){
+  const tabId=sender.tab?.id;const d=(msg as any).event||{};
+  if(tabId!==undefined&&d.kind==='net'){
+   void chrome.storage.local.get({devtoolkitNetworkCaptureActive:false,devtoolkitNetworkCaptureTab:null}).then(st=>{
+    if(!st.devtoolkitNetworkCaptureActive||st.devtoolkitNetworkCaptureTab!==tabId)return;
+    persistNetwork({requestId:'page-'+Math.random().toString(36).slice(2),url:String(d.url||''),method:String(d.method||'GET'),type:d.via==='xhr'?'xhr':'fetch',
+     timeStamp:Number(d.startedAt)||Date.now(),startedAt:Number(d.startedAt)||Date.now(),tabId,statusCode:d.status||undefined,statusLine:d.statusText||undefined,
+     mimeType:d.mimeType,responseHeaders:d.responseHeaders,requestBody:d.requestBody,responseBody:d.responseBody,bodyEncoding:'text',bodyTruncated:Boolean(d.bodyTruncated),
+     durationMs:d.durationMs,error:d.error,fromPage:true} as NetworkEntry);
+   });
+  }
+  if(tabId!==undefined&&d.kind==='dialog-replayed'){
+   const st=hookReplay.get(tabId);
+   if(st){if(d.planned)st.queue.shift();else st.unexpected.push(`${d.dialog}: "${String(d.message||'').slice(0,80)}"`);}
+  }
+  sendResponse({ok:true});return;
  }
 });
 chrome.debugger.onEvent.addListener((source,method,params:any)=>{

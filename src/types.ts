@@ -7,6 +7,6 @@ export type TestRun = {id:string;profileId:string;profileName:string;startedAt:n
 export type TestScenario = {id:string;name:string;datasetId:string;createdAt:number};
 export type InputProfile = {id:string;projectId:string;name:string;fields:InputField[];datasets?:TestDataSet[];testRuns?:TestRun[];scenarios?:TestScenario[];updatedAt:number};
 export type Snippet = {id:string;projectId:string;name:string;language:string;code:string;updatedAt:number};
-export type WorkflowStep = {id:string;action:'click'|'input'|'select'|'scroll'|'wait'|'fillProfile';selector:string;value?:string;checked?:boolean;waitMs?:number;url?:string;optionText?:string;profileId?:string;datasetId?:string;label?:string;continueOnError?:boolean;fields?:any[];text?:string;context?:string;optional?:boolean};
+export type WorkflowStep = {id:string;action:'click'|'input'|'select'|'scroll'|'wait'|'fillProfile'|'dialog'|'reload';dialog?:'alert'|'confirm'|'prompt';message?:string;accept?:boolean;match?:'auto'|'text'|'position';selector:string;value?:string;checked?:boolean;waitMs?:number;url?:string;optionText?:string;profileId?:string;datasetId?:string;label?:string;continueOnError?:boolean;fields?:any[];text?:string;context?:string;optional?:boolean};
 export type Workflow = {id:string;projectId:string;environmentId:string;name:string;steps:WorkflowStep[];updatedAt:number};
 export type ChangeRecord = {id:string;tabId:number;selector:string;kind:string;property?:string;before?:string;after?:string;timestamp:number};

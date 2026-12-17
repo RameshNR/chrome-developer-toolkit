@@ -65,27 +65,49 @@ function safeStorageSet(items:any,callback?:()=>void):Promise<void>{
  }catch{callback?.();return Promise.resolve();}
 }
 const send=(message:any)=>safeSend(message);
+/** True for ids and classes that change between page loads or list items: cruise_123432, css-1x2y3z, :r5:, uuids. */
+function isDynamicToken(v:string){
+ if(!v)return false;
+ if(/\d{3,}/.test(v))return true;
+ if(/^(css|sc|jsx|svelte|emotion|tw|ng-tns|ng-star)-/i.test(v)||/^:r[0-9a-z]*:?$/i.test(v)||/^[0-9a-f-]{12,}$/i.test(v))return true;
+ const last=v.split(/[-_:.]/).pop()||'';
+ return last.length>=5&&/\d/.test(last)&&/[a-z]/i.test(last)&&(last.match(/\d/g)||[]).length>=2;
+}
+/** Stable prefix of a generated id (cruise_123432 → cruise_), or '' when there is none worth using. */
+function dynamicPrefix(v:string){const m=v.match(/^(.*?[-_:])[^-_:]*\d[^-_:]*$/);return m&&m[1].length>=3&&!isDynamicToken(m[1])?m[1]:'';}
+const STABLE_ATTRS=['data-testid','data-test','data-test-id','data-qa','data-cy','data-automation-id','data-id','name','aria-label','title','alt','placeholder'];
 function selectorFor(el:Element){
- const html=el as HTMLElement;
- if(html.id)return '#'+CSS.escape(html.id);
  const esc=(v:string)=>v.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/[\r\n\f]/g,' ');
- for(const attr of ['data-testid','data-test']){
+ const unique=(c:string)=>{try{return document.querySelectorAll(c).length===1}catch{return false}};
+ const id=(el as HTMLElement).id;
+ if(id&&!isDynamicToken(id)&&unique('#'+CSS.escape(id)))return '#'+CSS.escape(id);
+ const tag=el.tagName.toLowerCase();
+ for(const attr of STABLE_ATTRS){
   const value=el.getAttribute(attr);
-  if(value){const candidate=`[${attr}="${esc(value)}"]`;try{if(document.querySelectorAll(candidate).length===1)return candidate;}catch{}}
+  if(value&&value.length<120&&!isDynamicToken(value)){const c=`${tag}[${attr}="${esc(value)}"]`;if(unique(c))return c;}
  }
  const parts:string[]=[];let n:Element|null=el;
  while(n&&n!==document.documentElement&&parts.length<8){
-  let part=n.tagName.toLowerCase();const name=n.getAttribute('name');
-  if(name)part+=`[name="${esc(name)}"]`;
-  else{const cls=[...n.classList].filter(c=>!c.startsWith('__devtoolkit')&&!c.startsWith('__dtk')&&!/(^|[-_])(hover|hovered|focus|focused|active|highlight|highlighted)$/i.test(c));if(cls.length)part+='.'+cls.slice(0,2).map(CSS.escape).join('.');}
+  let part=n.tagName.toLowerCase();const nid=(n as HTMLElement).id;let anchored=false;
+  if(nid&&!isDynamicToken(nid)){part='#'+CSS.escape(nid);anchored=true;}
+  else{
+   const stable=STABLE_ATTRS.map(at=>[at,n!.getAttribute(at)] as const).find(([,v])=>v&&v.length<80&&!isDynamicToken(v));
+   const pre=nid?dynamicPrefix(nid):'';
+   if(stable)part+=`[${stable[0]}="${esc(stable[1]!)}"]`;
+   else if(pre)part+=`[id^="${esc(pre)}"]`;
+   else{const cls=[...n.classList].filter(c=>!c.startsWith('__devtoolkit')&&!c.startsWith('__dtk')&&!isDynamicToken(c)&&!/(^|[-_])(hover|hovered|focus|focused|active|selected|open|highlight|highlighted)$/i.test(c));if(cls.length)part+='.'+cls.slice(0,2).map(CSS.escape).join('.');}
+  }
   const parent:Element|null=n.parentElement;
-  if(parent){const siblings:Element[]=Array.from(parent.children).filter((child:Element)=>child.tagName===n!.tagName);if(siblings.length>1)part+=`:nth-of-type(${siblings.indexOf(n)+1})`;}
+  if(!anchored&&parent){const siblings:Element[]=Array.from(parent.children).filter((child:Element)=>child.tagName===n!.tagName);if(siblings.length>1&&!unique([part,...parts].join(' > ')))part+=`:nth-of-type(${siblings.indexOf(n)+1})`;}
   parts.unshift(part);const candidate=parts.join(' > ');
-  try{if(document.querySelectorAll(candidate).length===1)return candidate;}catch{}
+  if(unique(candidate))return candidate;
+  if(anchored)break;
   n=parent;
  }
  return parts.join(' > ');
 }
+/** The selector without positions, so the same kind of element can be found in another list position. */
+function looseSelector(sel:string){return sel.replace(/:nth-(of-type|child)\(\d+\)/g,'');}
 function resolveEditorTarget(selector:string):Element|null{
  if(selected?.isConnected&&lastSelectedSelector===selector)return selected;
  try{return document.querySelector(selector)}catch{return null}
@@ -989,11 +1011,24 @@ function stopFormFieldScan(){
  formOverlayHost?.remove();formOverlayHost=null;formOverlayRoot=null;formScanProfileId='';
 }
 
+// Messages from DevToolkit's page script (listeners.js): network bodies, dialogs.
+window.addEventListener('message',e=>{
+ if(e.source!==window||!e.data||e.data.__dtkHook!==1)return;const d=e.data;
+ if(d.kind==='dialog'){
+  if(!recording)return;
+  const step:any={id:crypto.randomUUID(),action:'dialog',selector:'',dialog:d.dialog,message:String(d.message||'').slice(0,500),accept:d.accept!==false,value:d.dialog==='prompt'?d.value:undefined,at:Date.now()};
+  steps.push(step);safeStorageSet({recordingSteps:steps,recording:true,lastRecordedUrl});return;
+ }
+ if(d.kind==='net'||d.kind==='dialog-replayed')void safeSend({type:'PAGE_HOOK_EVENT',event:d});
+});
+window.postMessage({__dtkCtl:1,op:'ready'},'*');
 safeSend({type:'WORKFLOW_RECORDING_STATUS'}).then(status=>{
  if(status?.recording){
   safeStorageGet({recordingSteps:[],lastRecordedUrl:''},state=>{
    recording=true;steps=Array.isArray(state.recordingSteps)?state.recordingSteps:[];
    lastRecordedUrl=String(state.lastRecordedUrl||location.href);
+   const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
+   if(nav?.type==='reload'&&steps.at(-1)?.reloadOf!==performance.timeOrigin){steps.push({id:crypto.randomUUID(),action:'reload',selector:'',url:location.href,reloadOf:performance.timeOrigin,at:Date.now()});lastRecordedUrl=location.href;safeStorageSet({recordingSteps:steps,recording:true,lastRecordedUrl});}
    window.addEventListener('mousedown',record,true);window.addEventListener('click',record,true);window.addEventListener('input',record,true);window.addEventListener('change',record,true);
   });
  }
@@ -1301,7 +1336,15 @@ chrome.runtime.onMessage.addListener((msg,_sender,respond)=>{
     const findTarget=async()=>{
       const deadline=Date.now()+(s.optional?12000:25000); // results pages can take a while to draw filters
       const ctxUntil=Date.now()+(s.context?10000:0);
-      while(Date.now()<deadline){const byCtx=findByContext(s);if(byCtx)return byCtx;let found:HTMLElement|null=null;try{const all=[...document.querySelectorAll<HTMLElement>(s.selector)];found=(s.text?all.find(e=>isShown(e)&&ctxNorm(ownText(e))===ctxNorm(s.text)):undefined)||all.find(e=>isShown(e))||(s.action==='click'&&all.length>1?null:all[0])||null;}catch{throw new Error('Invalid workflow selector: '+s.selector)}if(found&&(!s.context||Date.now()>ctxUntil)){if(s.context)(s as any).__ctxMiss=true;return found;}await sleepFor(200);}
+      while(Date.now()<deadline){const byCtx=findByContext(s);if(byCtx)return byCtx;let found:HTMLElement|null=null;try{
+        const mode=s.match||'auto';const same=(e:HTMLElement)=>isShown(e)&&ctxNorm(ownText(e))===ctxNorm(s.text);
+        const all=[...document.querySelectorAll<HTMLElement>(s.selector)];
+        if(s.text&&mode!=='position'){found=all.find(same)||[...document.querySelectorAll<HTMLElement>(looseSelector(s.selector))].find(same)||null;}
+        if(!found&&(mode==='position'||!s.text)){found=all.find(e=>isShown(e))||(s.action==='click'&&all.length>1?null:all[0])||null;}
+
+        if(!found&&mode==='auto'&&s.text&&(s as any).__textWaitUntil&&Date.now()>(s as any).__textWaitUntil){found=all.find(e=>isShown(e))||null;if(found)(s as any).__posFallback=true;}
+        if(!(s as any).__textWaitUntil)(s as any).__textWaitUntil=Date.now()+6000;
+       }catch{throw new Error('Invalid workflow selector: '+s.selector)}if(found&&(!s.context||Date.now()>ctxUntil)){if(s.context)(s as any).__ctxMiss=true;return found;}await sleepFor(200);}
       throw new Error('Workflow element did not appear within '+Math.round((s.optional?12000:25000)/1000)+' seconds: '+s.selector);
     };
     void (async()=>{
@@ -1311,7 +1354,7 @@ chrome.runtime.onMessage.addListener((msg,_sender,respond)=>{
       try{el=await (s.action==='click'?Promise.race([findTarget(),sleepFor(looksLikePicker?4000:s.optional?8000:25000).then(()=>{throw new Error('timeout')})]) as Promise<HTMLElement>:findTarget());}
       catch(err){if(s.action==='click'){respond({ok:true,warning:looksLikePicker?'Date picker item was not found, so this click was skipped. The date is entered by the next typing step.':`Element ${s.selector} was not found, so this click was skipped.`});return;}throw err;}
       el.scrollIntoView({block:'center'});
-      if(s.action==='click'){realClick(el);if((s as any).__ctxMiss){await sleepFor(120);respond({ok:true,warning:`Could not find "${s.context}" on this page, so the item in the recorded position was clicked instead.`});return;}}
+      if(s.action==='click'){realClick(el);if((s as any).__posFallback){await sleepFor(120);respond({ok:true,warning:`No element with the text "${String(s.text).slice(0,60)}" was found, so the element in the recorded position was clicked instead ("${ownText(el).slice(0,60)}").`});return;}if((s as any).__ctxMiss){await sleepFor(120);respond({ok:true,warning:`Could not find "${s.context}" on this page, so the item in the recorded position was clicked instead.`});return;}}
       else if(s.action==='scroll'){window.scrollTo({top:Number(s.value)||0,behavior:'instant' as ScrollBehavior});}
       else if(s.action==='input'||s.action==='select'){
         if(!isShown(el)&&!(el instanceof HTMLSelectElement)&&!(el instanceof HTMLInputElement&&['checkbox','radio'].includes(el.type))){await sleepFor(60);respond({ok:true,warning:`Field ${s.selector} is hidden, so typing into it was skipped (the site fills it itself).`});return;}

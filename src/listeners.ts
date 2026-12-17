@@ -116,3 +116,132 @@
     } });
   }
 })();
+
+// Network and dialog hook. Off until DevToolkit sets window.__dtkFlags for this tab:
+//  net    – report fetch/XHR request and response bodies (no debugger, no reload needed)
+//  rec    – report alert/confirm/prompt so the workflow recorder can save them
+//  replay – answer dialogs from `queue` (or accept unexpected ones) so a replay never blocks
+(() => {
+  const w = window as any;
+  if (w.__dtkHookInstalled) return;
+  w.__dtkHookInstalled = true;
+  const MAX = 500000;
+  const born = Date.now();
+  let ready = false;
+  const early: any[] = [];
+  const flags = () => w.__dtkFlags as undefined | { net?: boolean; rec?: boolean; replay?: boolean; queue?: any[] };
+  const send = (d: any) => window.postMessage({ __dtkHook: 1, ...d }, '*');
+  const emit = (d: any) => {
+    const f = flags();
+    // Before DevToolkit has told this page what to record, keep the first requests briefly.
+    if (!f) { if (Date.now() - born < 8000 && early.length < 80) early.push(d); return; }
+    if (d.kind === 'net' && !f.net) return;
+    if (!ready) { if (early.length < 200) early.push(d); return; }
+    send(d);
+  };
+  const flush = () => {
+    const f = flags(); if (!ready || !f) return;
+    while (early.length) { const d = early.shift(); if (d.kind !== 'net' || f.net) send(d); }
+  };
+  window.addEventListener('message', e => {
+    if (e.source !== window || !e.data || e.data.__dtkCtl !== 1) return;
+    if (e.data.op === 'ready') { ready = true; flush(); }
+    if (e.data.op === 'flags') flush();
+  });
+  const abs = (u: string) => { try { return new URL(u, location.href).href; } catch { return String(u); } };
+  const textual = (ct: string) => !ct || /json|text|xml|javascript|html|csv|graphql|x-www-form-urlencoded/i.test(ct);
+  const bodyText = (b: any): string | undefined => {
+    if (b == null) return undefined;
+    if (typeof b === 'string') return b;
+    try {
+      if (b instanceof URLSearchParams) return b.toString();
+      if (b instanceof FormData) { const o: any = {}; b.forEach((v, k) => { o[k] = typeof v === 'string' ? v : `(file ${(v as File).name || ''})`; }); return JSON.stringify(o); }
+      if (b instanceof Blob) return `(${b.type || 'binary'} body, ${b.size} bytes)`;
+      if (b instanceof ArrayBuffer || ArrayBuffer.isView(b)) return '(binary body)';
+    } catch {}
+    try { return String(b); } catch { return undefined; }
+  };
+  const cut = (t: string | undefined) => t === undefined ? {} : { responseBody: t.length > MAX ? t.slice(0, MAX) : t, bodyTruncated: t.length > MAX };
+
+  const origFetch = w.fetch;
+  if (typeof origFetch === 'function') {
+    const wrapped = function (this: any, input: any, init?: any) {
+      const started = Date.now();
+      let url = '', method = 'GET', requestBody: string | undefined;
+      try {
+        if (typeof Request !== 'undefined' && input instanceof Request) { url = input.url; method = input.method; } else url = String(input);
+        url = abs(url);
+        if (init?.method) method = String(init.method).toUpperCase();
+        requestBody = bodyText(init?.body);
+      } catch {}
+      const p = origFetch.apply(this, arguments as any);
+      const f = flags();
+      if (!f || f.net) {
+        Promise.resolve(p).then((res: Response) => {
+          try {
+            const ct = res.headers.get('content-type') || '';
+            const responseHeaders: Record<string, string> = {}; res.headers.forEach((v, k) => { responseHeaders[k] = v; });
+            const base = { kind: 'net', via: 'fetch', url, method, status: res.status, statusText: res.statusText, mimeType: ct, responseHeaders, requestBody, startedAt: started };
+            if (!textual(ct)) { emit({ ...base, responseBody: `(${ct || 'binary'} body not stored)`, durationMs: Date.now() - started }); return; }
+            res.clone().text().then(t => emit({ ...base, ...cut(t), durationMs: Date.now() - started })).catch(() => {});
+          } catch {}
+        }, () => {});
+      }
+      return p;
+    };
+    try { Object.defineProperty(wrapped, 'name', { value: 'fetch' }); } catch {}
+    w.fetch = wrapped;
+  }
+
+  const XP = XMLHttpRequest.prototype;
+  const xOpen = XP.open, xSend = XP.send;
+  XP.open = function (this: any, m: string, u: string | URL) {
+    this.__dtkReq = { method: String(m || 'GET').toUpperCase(), url: abs(String(u)) };
+    return (xOpen as any).apply(this, arguments as any);
+  } as any;
+  XP.send = function (this: any, body?: any) {
+    const info = this.__dtkReq; const f = flags();
+    if (info && (!f || f.net)) {
+      info.started = Date.now(); info.body = bodyText(body);
+      this.addEventListener('loadend', () => {
+        try {
+          const ct = this.getResponseHeader('content-type') || '';
+          let text: string | undefined;
+          if (this.responseType === '' || this.responseType === 'text') text = textual(ct) ? this.responseText : `(${ct || 'binary'} body not stored)`;
+          else if (this.responseType === 'json') text = JSON.stringify(this.response);
+          else if (this.responseType === 'document') text = this.response?.documentElement?.outerHTML;
+          else text = `(${this.responseType} body not stored)`;
+          const responseHeaders: Record<string, string> = {};
+          String(this.getAllResponseHeaders() || '').trim().split(/[\r\n]+/).forEach((line: string) => { const i = line.indexOf(':'); if (i > 0) responseHeaders[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim(); });
+          emit({ kind: 'net', via: 'xhr', url: info.url, method: info.method, status: this.status, statusText: this.statusText, mimeType: ct, responseHeaders, requestBody: info.body, ...cut(text), startedAt: info.started, durationMs: Date.now() - info.started, error: this.status === 0 ? 'Request failed or was cancelled' : undefined });
+        } catch {}
+      });
+    }
+    return (xSend as any).apply(this, arguments as any);
+  } as any;
+
+  // Dialogs. A replay answers them from the recorded queue; while recording, the user's answer is reported.
+  const take = () => { const f = flags(); if (!f?.replay) return undefined; const q = f.queue || []; return q.length ? { answer: q.shift(), planned: true } : { answer: null, planned: false }; };
+  const oAlert = w.alert, oConfirm = w.confirm, oPrompt = w.prompt;
+  w.alert = function (this: any, message?: any) {
+    const text = message === undefined ? '' : String(message);
+    const t = take(); if (t) { emit({ kind: 'dialog-replayed', dialog: 'alert', message: text, planned: t.planned }); return; }
+    const r = oAlert.apply(this, arguments as any);
+    if (flags()?.rec) emit({ kind: 'dialog', dialog: 'alert', message: text, accept: true });
+    return r;
+  };
+  w.confirm = function (this: any, message?: any) {
+    const text = message === undefined ? '' : String(message);
+    const t = take(); if (t) { emit({ kind: 'dialog-replayed', dialog: 'confirm', message: text, planned: t.planned }); return t.answer ? t.answer.accept !== false : true; }
+    const r = oConfirm.apply(this, arguments as any);
+    if (flags()?.rec) emit({ kind: 'dialog', dialog: 'confirm', message: text, accept: Boolean(r) });
+    return r;
+  };
+  w.prompt = function (this: any, message?: any, def?: any) {
+    const text = message === undefined ? '' : String(message);
+    const t = take(); if (t) { emit({ kind: 'dialog-replayed', dialog: 'prompt', message: text, planned: t.planned }); if (t.answer?.accept === false) return null; return t.answer?.value ?? (def === undefined ? '' : String(def)); }
+    const r = oPrompt.apply(this, arguments as any);
+    if (flags()?.rec) emit({ kind: 'dialog', dialog: 'prompt', message: text, accept: r !== null, value: r ?? undefined });
+    return r;
+  };
+})();

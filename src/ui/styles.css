@@ -1657,3 +1657,22 @@ button.bm-v:hover{background:rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,
 /* drag-to-select rows */
 .dt-scroll.drag-selecting,.dt-scroll.drag-selecting *{user-select:none!important;cursor:default}
 .dt-scroll.drag-selecting input{pointer-events:none}
+
+/* network: resizable request details with a steady size across tabs */
+.net-split.has-detail{grid-template-columns:minmax(240px,1fr) 6px var(--net-detail-size,minmax(0,1.1fr));grid-template-rows:minmax(0,1fr)}
+.net-resizer{cursor:col-resize;background:transparent;position:relative;z-index:1}
+.net-resizer::after{content:"";position:absolute;inset:0 2px;background:var(--line)}
+.net-resizer:hover::after,.net-resizer:active::after{background:var(--accent);inset:0 1px}
+.net-split.has-detail .net-detail{border-left:0;height:100%;max-height:none;overflow:hidden}
+.net-detail .net-detail-body{flex:1 1 auto;min-height:0;overflow:auto}
+@media (max-width:980px){
+ .net-split.has-detail{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(90px,1fr) 6px var(--net-detail-size,minmax(220px,55%))}
+ .net-resizer{cursor:row-resize}
+ .net-resizer::after{inset:2px 0}
+ .net-resizer:hover::after,.net-resizer:active::after{inset:1px 0}
+ .net-split.has-detail .net-detail{border-top:0}
+}
+/* workflow: dialog and reload steps */
+.wf-note{color:var(--muted);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
+.wf-dialog-msg{color:var(--text)}
+.wf-match{max-width:230px}
