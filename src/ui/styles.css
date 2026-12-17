@@ -1676,3 +1676,15 @@ button.bm-v:hover{background:rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,
 .wf-note{color:var(--muted);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
 .wf-dialog-msg{color:var(--text)}
 .wf-match{max-width:230px}
+
+/* network details: actions in their own row so nothing is cut off */
+.net-detail-head{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 8px 0 4px;border-bottom:1px solid var(--line);background:var(--bg-chrome);flex:none;flex-wrap:wrap}
+.net-detail-title{flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.net-method{font-weight:600;color:var(--accent);margin-right:2px}
+.net-edit-btn{height:26px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.net-detail-tabs{scrollbar-width:none}.net-detail-tabs::-webkit-scrollbar{display:none}
+.net-detail-tabs .dt-tab{flex:none}
+.net-name{position:relative}
+.net-row-edit{position:absolute;right:4px;top:50%;transform:translateY(-50%);opacity:0;width:22px;height:22px;background:var(--bg)}
+tr:hover .net-row-edit,.net-row-edit:focus-visible{opacity:1}
+.net-table td.net-name{padding-right:30px}
