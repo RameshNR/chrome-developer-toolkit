@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>DevToolkit — Design Directions</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#e9ebef;color:#1b1f27}
+body.dark{background:#0d0f13;color:#d6dae2}
+header.intro{max-width:1240px;margin:0 auto;padding:36px 24px 8px;display:flex;justify-content:space-between;align-items:end;gap:20px}
+header.intro h1{margin:0 0 6px;font-size:22px;letter-spacing:-.3px}header.intro p{margin:0;font-size:13px;opacity:.7;max-width:680px;line-height:1.5}
+.toggle{border:1px solid #9995;background:transparent;color:inherit;padding:8px 14px;border-radius:6px;font:500 12px Inter;cursor:pointer}
+section.dir{max-width:1240px;margin:28px auto;padding:0 24px}
+.dir-head{display:flex;gap:14px;align-items:baseline;margin-bottom:10px}.dir-head b{font-size:15px}.dir-head span{font-size:12px;opacity:.65}
+.notes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px;font-size:11.5px;line-height:1.5}
+.notes div{opacity:.8}.notes strong{display:block;font-size:10px;letter-spacing:.8px;text-transform:uppercase;opacity:.6;margin-bottom:3px}
+
+/* ---------- shared frame structure ---------- */
+.frame{display:grid;grid-template-columns:var(--side-w) 1fr;height:600px;border-radius:var(--frame-r);overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--ui);font-size:var(--fs);border:1px solid var(--line);box-shadow:0 12px 40px #0002}
+.side{background:var(--side-bg);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.brand{display:flex;align-items:center;gap:8px;padding:var(--pad);height:44px;border-bottom:1px solid var(--line)}
+.mark{width:22px;height:22px;border-radius:var(--r);background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:700 11px var(--mono)}
+.brand b{font-size:12.5px;font-weight:600}
+.navgroup{padding:8px 6px 2px;font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);padding-left:14px;margin-top:6px}
+.nav{display:flex;align-items:center;gap:9px;margin:1px 6px;padding:6px 8px;border-radius:var(--r);color:var(--muted);cursor:default;white-space:nowrap}
+.nav i{width:14px;height:14px;border:1.5px solid currentColor;border-radius:3px;flex:none;opacity:.8}
+.nav.on{background:var(--sel);color:var(--text)}.nav.on i{border-color:var(--accent);background:var(--accent)}
+.nav .cnt{margin-left:auto;font:10px var(--mono);color:var(--muted)}
+.main{display:flex;flex-direction:column;min-width:0}
+.top{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--bar)}
+.top h2{font-size:13px;margin:0;font-weight:600}.crumb{color:var(--muted);font-size:11px}
+.top .sp{flex:1}.pill{font:10.5px var(--mono);padding:3px 8px;border:1px solid var(--line);border-radius:var(--r);color:var(--muted)}
+.pill .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:5px}
+.btn{font:500 11.5px var(--ui);padding:5px 10px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.work{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.pane+.pane{border-left:1px solid var(--line)}
+.tabs{display:flex;align-items:stretch;height:30px;border-bottom:1px solid var(--line);background:var(--bar);padding:0 4px}
+.tab{padding:0 10px;display:flex;align-items:center;color:var(--muted);border-bottom:2px solid transparent;font-size:var(--fs)}
+.tab.on{color:var(--text);border-bottom-color:var(--accent)}
+.filter{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid var(--line)}
+.filter input{flex:1;background:var(--input);border:1px solid var(--line);border-radius:var(--r);color:var(--text);padding:4px 8px;font:var(--fs) var(--ui);outline:none}
+.filter input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--ring)}
+.filter span{font:11px var(--mono);color:var(--muted)}
+.scroll{overflow:auto;flex:1}
+/* DOM tree */
+.tree{font:var(--code-fs)/1.75 var(--mono);padding:6px 0}
+.tree div{padding-left:calc(var(--d)*14px + 10px);white-space:nowrap}
+.tree .sel{background:var(--sel-strong)}
+.t{color:var(--c-tag)}.a{color:var(--c-attr)}.v{color:var(--c-val)}.tx{color:var(--text)}
+.tree .eq{color:var(--muted);font-size:10px;margin-left:6px}
+.crumbs{font:10.5px var(--mono);padding:4px 10px;border-top:1px solid var(--line);color:var(--muted);white-space:nowrap;overflow:hidden;background:var(--bar)}
+.crumbs b{color:var(--c-tag);font-weight:400}
+/* Styles pane — the DevTools-faithful part */
+.rule{border-bottom:1px solid var(--line);padding:5px 10px 6px;font:var(--code-fs)/1.6 var(--mono)}
+.rule .hd{display:flex;justify-content:space-between;gap:10px}
+.rule .media{color:var(--muted)}
+.rule .selr{color:var(--c-sel)}.rule .src{color:var(--muted);text-decoration:underline;text-decoration-color:var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.decl{display:flex;align-items:center;gap:0;white-space:pre;padding-left:16px;position:relative}
+.decl .cb{position:absolute;left:0;width:11px;height:11px;border:1px solid var(--muted);border-radius:2px;opacity:0}
+.rule:hover .decl .cb{opacity:.7}
+.decl .p{color:var(--c-prop)}.decl .val{color:var(--c-pval)}
+.decl.over .p,.decl.over .val{text-decoration:line-through;opacity:.55}
+.decl .sw{width:10px;height:10px;border:1px solid #8886;display:inline-block;margin-right:2px}
+.decl .ed{outline:1px solid var(--accent);background:var(--input);padding:0 3px;border-radius:2px}
+.brace{color:var(--muted)}
+.boxm{margin:10px auto;width:max-content;font:10px var(--mono);color:var(--muted);text-align:center}
+.boxm .m{border:1px dashed var(--muted);padding:6px 14px;background:var(--bm-m)}.boxm .b{border:1px solid var(--text);padding:6px 14px;background:var(--bm-b)}.boxm .pd{border:1px dashed var(--muted);padding:6px 14px;background:var(--bm-p)}.boxm .c{background:var(--bm-c);padding:6px 18px;color:var(--text)}
+
+/* ===== Direction A — DevTools Native ===== */
+.dA{--side-w:200px;--frame-r:6px;--r:3px;--pad:0 12px;--ui:'Segoe UI',system-ui,sans-serif;--mono:Consolas,'JetBrains Mono',monospace;--fs:12px;--code-fs:11.5px;
+ --bg:#fff;--side-bg:#f3f3f3;--bar:#f1f3f4;--panel:#fff;--input:#fff;--line:#d0d0d0;--text:#202124;--muted:#5f6368;--accent:#1a73e8;--on-accent:#fff;--ring:#1a73e833;--sel:#e0e0e0;--sel-strong:#cfe8fc;--ok:#188038;
+ --c-tag:#881280;--c-attr:#994500;--c-val:#1a1aa6;--c-sel:#202124;--c-prop:#c80000;--c-pval:#202124;--bm-m:#f9cc9d;--bm-b:#fbdb9e;--bm-p:#c3d08b;--bm-c:#8cb6c0}
+.dark .dA{--bg:#202124;--side-bg:#292a2d;--bar:#292a2d;--panel:#35363a;--input:#202124;--line:#494c50;--text:#e8eaed;--muted:#9aa0a6;--accent:#8ab4f8;--on-accent:#202124;--ring:#8ab4f855;--sel:#3c4043;--sel-strong:#073655;--ok:#81c995;
+ --c-tag:#5db0d7;--c-attr:#9bbbdc;--c-val:#f29766;--c-sel:#e8eaed;--c-prop:#5db0d7;--c-pval:#e8eaed;--bm-m:#7c5b3a;--bm-b:#7a6a3a;--bm-p:#5a6a3a;--bm-c:#3a5f6a}
+
+/* ===== Direction B — Graphite Workbench ===== */
+.dB{--side-w:52px;--frame-r:10px;--r:6px;--pad:0 14px;--ui:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',monospace;--fs:12.5px;--code-fs:11.5px;
+ --bg:#fbfaf8;--side-bg:#f2f0ec;--bar:#f6f4f0;--panel:#fff;--input:#fff;--line:#e2ded6;--text:#1f1d1a;--muted:#77716a;--accent:#d9730d;--on-accent:#fff;--ring:#d9730d2e;--sel:#ebe7e0;--sel-strong:#fbecd9;--ok:#3f8f5a;
+ --c-tag:#9c3d8f;--c-attr:#a15c13;--c-val:#2b6cb0;--c-sel:#1f1d1a;--c-prop:#b4361f;--c-pval:#1f1d1a;--bm-m:#f6d7b5;--bm-b:#f3e3b0;--bm-p:#d5e0b5;--bm-c:#bcd6de}
+.dark .dB{--bg:#1a1a1c;--side-bg:#141416;--bar:#1f1f22;--panel:#26262a;--input:#141416;--line:#2f2f34;--text:#e6e3dd;--muted:#8d8a84;--accent:#f59e3c;--on-accent:#1a1a1c;--ring:#f59e3c40;--sel:#2a2a2f;--sel-strong:#3a2a17;--ok:#7bc58f;
+ --c-tag:#e48ad6;--c-attr:#e8b36a;--c-val:#8cc2ff;--c-sel:#e6e3dd;--c-prop:#ff9b85;--c-pval:#e6e3dd;--bm-m:#5e4630;--bm-b:#5c5230;--bm-p:#45502f;--bm-c:#2f4a52}
+.dB .side{align-items:center}.dB .brand{padding:0;justify-content:center;width:100%}.dB .brand b,.dB .navgroup,.dB .nav span,.dB .nav .cnt{display:none}
+.dB .nav{width:34px;height:34px;justify-content:center;padding:0;margin:3px 0;position:relative}
+.dB .nav.on::before{content:'';position:absolute;left:-9px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--accent)}
+.dB .nav.on i{background:transparent}
+.dB .top h2{font-weight:600}
+.dB .work{grid-template-columns:200px 1fr 1fr}
+.dB .explorer{border-right:1px solid var(--line);background:var(--side-bg);padding:8px 0;font-size:12px}
+.dB .explorer .navgroup{display:block}.dB .explorer .nav{width:auto;height:auto;justify-content:flex-start;padding:5px 8px;margin:1px 6px}
+.dB .explorer .nav span,.dB .explorer .nav .cnt{display:inline}.dB .explorer .nav.on::before{display:none}.dB .explorer .nav i{border-radius:50%;width:8px;height:8px}
+.dB .rule{margin:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+
+/* ===== Direction C — Ink & Signal ===== */
+.dC{--side-w:220px;--frame-r:8px;--r:5px;--pad:0 14px;--ui:Inter,system-ui,sans-serif;--mono:'JetBrains Mono',monospace;--fs:12.5px;--code-fs:11.5px;
+ --bg:#ffffff;--side-bg:#0f1720;--bar:#fafbfc;--panel:#fff;--input:#f6f8fa;--line:#e4e8ee;--text:#0f1720;--muted:#66717f;--accent:#0f9f8f;--on-accent:#fff;--ring:#0f9f8f2e;--sel:#1d2a37;--sel-strong:#e3f5f2;--ok:#0f9f8f;
+ --c-tag:#7a3fc4;--c-attr:#b25b00;--c-val:#0b6bcb;--c-sel:#0f1720;--c-prop:#c2255c;--c-pval:#0f1720;--bm-m:#fde1c8;--bm-b:#fdf0c2;--bm-p:#dcefc8;--bm-c:#c6e6ef}
+.dark .dC{--bg:#0b1016;--side-bg:#070a0e;--bar:#0e141b;--panel:#121a23;--input:#0e141b;--line:#1d2732;--text:#e3e9f0;--muted:#7d8998;--accent:#2dd4bf;--on-accent:#04201c;--ring:#2dd4bf38;--sel:#16212c;--sel-strong:#0f2e2b;--ok:#2dd4bf;
+ --c-tag:#c4a1ff;--c-attr:#ffb86b;--c-val:#7cc4ff;--c-sel:#e3e9f0;--c-prop:#ff7aa8;--c-pval:#e3e9f0;--bm-m:#5a3d26;--bm-b:#5a5026;--bm-p:#355026;--bm-c:#1f4652}
+.dC .side{color:#c6ced8;border-right:0}.dC .side .brand{border-color:#1d2732}.dC .side .nav{color:#8b97a6}.dC .side .nav.on{background:#1d2a37;color:#fff}.dC .side .navgroup{color:#5b6878}
+.dC .top{height:52px}.dC .top h2{font-size:15px;letter-spacing:-.2px}
+.dC .work{padding:12px;gap:12px;background:var(--bar)}
+.dC .pane{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}.dC .pane+.pane{border-left:1px solid var(--line)}
+.dC .tab.on{border-bottom-color:transparent;background:var(--panel);border-radius:5px 5px 0 0;box-shadow:inset 0 2px var(--accent)}
+.dC .decl .p{font-weight:500}
+
+@media(max-width:900px){.notes{grid-template-columns:1fr 1fr}.frame{height:auto}.work{grid-template-columns:1fr!important}.dB .explorer{display:none}.pane+.pane{border-left:0;border-top:1px solid var(--line)}}
+</style></head>
+<body>
+<header class="intro">
+ <div><h1>DevToolkit — three design directions</h1>
+ <p>Each direction shows the same screen (Element Inspector: DOM tree + Styles pane), which is the hardest page to get right. Switch the theme to compare light and dark. Pick one, or mix parts, and the rest of the modules follow that system.</p></div>
+ <button class="toggle" onclick="document.body.classList.toggle('dark');this.textContent=document.body.classList.contains('dark')?'Light theme':'Dark theme'">Dark theme</button>
+</header>
+
+<section class="dir"><div class="dir-head"><b>A — DevTools Native</b><span>Looks like a panel of Chrome DevTools itself. Compact, low-chrome, familiar.</span></div>
+ <div class="frame dA"><aside class="side"><div class="brand"><div class="mark">D</div><b>DevToolkit</b></div><div class="navgroup">Overview</div><div class="nav " title="Dashboard"><i></i><span>Dashboard</span></div><div class="navgroup">Page</div><div class="nav " title="Form & Data Manager"><i></i><span>Form &amp; Data Manager</span><span class="cnt">12</span></div><div class="nav on" title="Element Inspector"><i></i><span>Element Inspector</span></div><div class="nav " title="DOM & Code Editor"><i></i><span>DOM &amp; Code Editor</span></div><div class="nav " title="Change Tracker"><i></i><span>Change Tracker</span><span class="cnt">7</span></div><div class="nav " title="Element Watcher"><i></i><span>Element Watcher</span><span class="cnt">2</span></div><div class="navgroup">Network</div><div class="nav " title="Network & API Tools"><i></i><span>Network &amp; API Tools</span><span class="cnt">148</span></div><div class="nav " title="Workflow Automation"><i></i><span>Workflow Automation</span></div><div class="navgroup">Data</div><div class="nav " title="Browser Data Manager"><i></i><span>Browser Data Manager</span></div><div class="nav " title="Developer Utilities"><i></i><span>Developer Utilities</span></div><div class="nav " title="Projects & Environments"><i></i><span>Projects &amp; Environments</span></div></aside><div class="main"><div class="top"><span class="crumb">Page /</span><h2>Element Inspector</h2><span class="sp"></span><span class="pill"><span class="dot"></span>localhost:5173</span><button class="btn">Pick element</button><button class="btn pri">Track changes</button></div><div class="work"><div class="pane"><div class="tabs"><div class="tab on">Elements</div><div class="tab">Attributes</div><div class="tab">Accessibility</div></div><div class="scroll"><div class="tree">
+<div style="--d:0"><span class="t">&lt;div</span> <span class="a">class</span>=<span class="v">"search-widget newsearchwidget"</span><span class="t">&gt;</span></div>
+<div style="--d:1"><span class="t">&lt;div</span> <span class="a">class</span>=<span class="v">"search-body"</span><span class="t">&gt;</span></div>
+<div style="--d:2">▸ <span class="t">&lt;input</span> <span class="a">type</span>=<span class="v">"text"</span> <span class="a">id</span>=<span class="v">"q"</span><span class="t">&gt;</span></div>
+<div style="--d:2" class="sel">▾ <span class="t">&lt;button</span> <span class="a">class</span>=<span class="v">"btn-submit"</span> <span class="a">type</span>=<span class="v">"submit"</span><span class="t">&gt;</span><span class="eq">== $0</span></div>
+<div style="--d:3"><span class="tx">Search</span></div>
+<div style="--d:2"><span class="t">&lt;/button&gt;</span></div>
+<div style="--d:1"><span class="t">&lt;/div&gt;</span></div>
+<div style="--d:1">▸ <span class="t">&lt;div</span> <span class="a">id</span>=<span class="v">"searchPackageImprovedWidgetFlyingRowDiv"</span><span class="t">&gt;</span>…<span class="t">&lt;/div&gt;</span></div>
+<div style="--d:0"><span class="t">&lt;/div&gt;</span></div></div></div><div class="crumbs">div.search-widget › div.search-body › <b>button.btn-submit</b></div></div><div class="pane"><div class="tabs"><div class="tab on">Styles</div><div class="tab">Computed</div><div class="tab">Layout</div><div class="tab">Event Listeners</div></div><div class="filter"><input placeholder="Filter"><span>:hov</span><span>.cls</span><span>+</span></div><div class="scroll">
+<div class="rule"><div class="hd"><span class="selr">element.style <span class="brace">{</span></span><span class="src"></span></div><div class="brace">}</div></div>
+<div class="rule"><div class="media">@media (min-width: 900px) {</div><div class="hd"><span class="selr">#searchPackageImprovedWidgetFlyingRowDiv .btn-submit <span class="brace">{</span></span><span class="src">app.css:45162</span></div><div class="decl "><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ed">0px</span>;</div><div class="brace">}<br>}</div></div>
+<div class="rule"><div class="hd"><span class="selr">.newsearchwidget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:111361</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">2px</span>;</div><div class="decl "><span class="cb"></span><span class="p">background</span>:&nbsp;<span class="sw" style="background:rgb(53,114,161)"></span><span class="val ">rgb(53, 114, 161)</span>;</div><div class="decl "><span class="cb"></span><span class="p">border-radius</span>:&nbsp;<span class="val ">5px</span>;</div><div class="decl "><span class="cb"></span><span class="p">opacity</span>:&nbsp;<span class="val ">1</span>;</div><div class="brace">}</div></div>
+<div class="rule"><div class="media">@media (min-width: 900px) {</div><div class="hd"><span class="selr">.search-widget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:23714</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">26px</span>;</div><div class="brace">}<br>}</div></div>
+<div class="rule"><div class="hd"><span class="selr">.search-widget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:23134</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">7px</span>;</div><div class="decl "><span class="cb"></span><span class="p">height</span>:&nbsp;<span class="val ">40px</span>;</div><div class="decl "><span class="cb"></span><span class="p">font-size</span>:&nbsp;<span class="val ">18px</span>;</div><div class="brace">}</div></div>
+<div class="boxm"><div class="m">margin 0<div class="b">border 0<div class="pd">padding 8 16<div class="c">96 × 40</div></div></div></div></div></div></div></div></div></div>
+ <div class="notes"><div><strong>Type</strong>Segoe UI / system 12px, Consolas for code</div><div><strong>Colour</strong>DevTools grays, Google blue accent, exact DevTools syntax colours</div><div><strong>Navigation</strong>Grouped text sidebar, collapses to icons below 650px</div><div><strong>Best for</strong>Zero learning curve; feels built into Chrome</div></div></section>
+
+<section class="dir"><div class="dir-head"><b>B — Graphite Workbench</b><span>IDE-style: activity bar + module explorer + split panes. Warm neutrals, amber accent.</span></div>
+ <div class="frame dB"><aside class="side"><div class="brand"><div class="mark">D</div><b>DevToolkit</b></div><div class="navgroup">Overview</div><div class="nav " title="Dashboard"><i></i><span>Dashboard</span></div><div class="navgroup">Page</div><div class="nav " title="Form & Data Manager"><i></i><span>Form &amp; Data Manager</span><span class="cnt">12</span></div><div class="nav on" title="Element Inspector"><i></i><span>Element Inspector</span></div><div class="nav " title="DOM & Code Editor"><i></i><span>DOM &amp; Code Editor</span></div><div class="nav " title="Change Tracker"><i></i><span>Change Tracker</span><span class="cnt">7</span></div><div class="nav " title="Element Watcher"><i></i><span>Element Watcher</span><span class="cnt">2</span></div><div class="navgroup">Network</div><div class="nav " title="Network & API Tools"><i></i><span>Network &amp; API Tools</span><span class="cnt">148</span></div><div class="nav " title="Workflow Automation"><i></i><span>Workflow Automation</span></div><div class="navgroup">Data</div><div class="nav " title="Browser Data Manager"><i></i><span>Browser Data Manager</span></div><div class="nav " title="Developer Utilities"><i></i><span>Developer Utilities</span></div><div class="nav " title="Projects & Environments"><i></i><span>Projects &amp; Environments</span></div></aside><div class="main"><div class="top"><span class="crumb">Page /</span><h2>Element Inspector</h2><span class="sp"></span><span class="pill"><span class="dot"></span>localhost:5173</span><button class="btn">Pick element</button><button class="btn pri">Track changes</button></div><div class="work"><div class="explorer"><div class="navgroup">Selection</div><div class="nav on"><i></i><span>button.btn-submit</span></div><div class="nav"><i></i><span>input#q</span></div><div class="navgroup">Pinned</div><div class="nav"><i></i><span>header nav</span><span class="cnt">3</span></div><div class="nav"><i></i><span>.price-total</span></div></div><div class="pane"><div class="tabs"><div class="tab on">Elements</div><div class="tab">Attributes</div><div class="tab">Accessibility</div></div><div class="scroll"><div class="tree">
+<div style="--d:0"><span class="t">&lt;div</span> <span class="a">class</span>=<span class="v">"search-widget newsearchwidget"</span><span class="t">&gt;</span></div>
+<div style="--d:1"><span class="t">&lt;div</span> <span class="a">class</span>=<span class="v">"search-body"</span><span class="t">&gt;</span></div>
+<div style="--d:2">▸ <span class="t">&lt;input</span> <span class="a">type</span>=<span class="v">"text"</span> <span class="a">id</span>=<span class="v">"q"</span><span class="t">&gt;</span></div>
+<div style="--d:2" class="sel">▾ <span class="t">&lt;button</span> <span class="a">class</span>=<span class="v">"btn-submit"</span> <span class="a">type</span>=<span class="v">"submit"</span><span class="t">&gt;</span><span class="eq">== $0</span></div>
+<div style="--d:3"><span class="tx">Search</span></div>
+<div style="--d:2"><span class="t">&lt;/button&gt;</span></div>
+<div style="--d:1"><span class="t">&lt;/div&gt;</span></div>
+<div style="--d:1">▸ <span class="t">&lt;div</span> <span class="a">id</span>=<span class="v">"searchPackageImprovedWidgetFlyingRowDiv"</span><span class="t">&gt;</span>…<span class="t">&lt;/div&gt;</span></div>
+<div style="--d:0"><span class="t">&lt;/div&gt;</span></div></div></div><div class="crumbs">div.search-widget › div.search-body › <b>button.btn-submit</b></div></div><div class="pane"><div class="tabs"><div class="tab on">Styles</div><div class="tab">Computed</div><div class="tab">Layout</div><div class="tab">Event Listeners</div></div><div class="filter"><input placeholder="Filter"><span>:hov</span><span>.cls</span><span>+</span></div><div class="scroll">
+<div class="rule"><div class="hd"><span class="selr">element.style <span class="brace">{</span></span><span class="src"></span></div><div class="brace">}</div></div>
+<div class="rule"><div class="media">@media (min-width: 900px) {</div><div class="hd"><span class="selr">#searchPackageImprovedWidgetFlyingRowDiv .btn-submit <span class="brace">{</span></span><span class="src">app.css:45162</span></div><div class="decl "><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ed">0px</span>;</div><div class="brace">}<br>}</div></div>
+<div class="rule"><div class="hd"><span class="selr">.newsearchwidget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:111361</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">2px</span>;</div><div class="decl "><span class="cb"></span><span class="p">background</span>:&nbsp;<span class="sw" style="background:rgb(53,114,161)"></span><span class="val ">rgb(53, 114, 161)</span>;</div><div class="decl "><span class="cb"></span><span class="p">border-radius</span>:&nbsp;<span class="val ">5px</span>;</div><div class="decl "><span class="cb"></span><span class="p">opacity</span>:&nbsp;<span class="val ">1</span>;</div><div class="brace">}</div></div>
+<div class="rule"><div class="media">@media (min-width: 900px) {</div><div class="hd"><span class="selr">.search-widget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:23714</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">26px</span>;</div><div class="brace">}<br>}</div></div>
+<div class="rule"><div class="hd"><span class="selr">.search-widget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:23134</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">7px</span>;</div><div class="decl "><span class="cb"></span><span class="p">height</span>:&nbsp;<span class="val ">40px</span>;</div><div class="decl "><span class="cb"></span><span class="p">font-size</span>:&nbsp;<span class="val ">18px</span>;</div><div class="brace">}</div></div>
+<div class="boxm"><div class="m">margin 0<div class="b">border 0<div class="pd">padding 8 16<div class="c">96 × 40</div></div></div></div></div></div></div></div></div></div>
+ <div class="notes"><div><strong>Type</strong>IBM Plex Sans / Plex Mono</div><div><strong>Colour</strong>Warm graphite, single amber accent, carded CSS rules</div><div><strong>Navigation</strong>Icon rail for modules; each module has its own sub-explorer</div><div><strong>Best for</strong>Most room for work; scales to side panel widths</div></div></section>
+
+<section class="dir"><div class="dir-head"><b>C — Ink &amp; Signal</b><span>Dark ink sidebar in both themes, framed panes on a soft canvas, teal signal accent.</span></div>
+ <div class="frame dC"><aside class="side"><div class="brand"><div class="mark">D</div><b>DevToolkit</b></div><div class="navgroup">Overview</div><div class="nav " title="Dashboard"><i></i><span>Dashboard</span></div><div class="navgroup">Page</div><div class="nav " title="Form & Data Manager"><i></i><span>Form &amp; Data Manager</span><span class="cnt">12</span></div><div class="nav on" title="Element Inspector"><i></i><span>Element Inspector</span></div><div class="nav " title="DOM & Code Editor"><i></i><span>DOM &amp; Code Editor</span></div><div class="nav " title="Change Tracker"><i></i><span>Change Tracker</span><span class="cnt">7</span></div><div class="nav " title="Element Watcher"><i></i><span>Element Watcher</span><span class="cnt">2</span></div><div class="navgroup">Network</div><div class="nav " title="Network & API Tools"><i></i><span>Network &amp; API Tools</span><span class="cnt">148</span></div><div class="nav " title="Workflow Automation"><i></i><span>Workflow Automation</span></div><div class="navgroup">Data</div><div class="nav " title="Browser Data Manager"><i></i><span>Browser Data Manager</span></div><div class="nav " title="Developer Utilities"><i></i><span>Developer Utilities</span></div><div class="nav " title="Projects & Environments"><i></i><span>Projects &amp; Environments</span></div></aside><div class="main"><div class="top"><span class="crumb">Page /</span><h2>Element Inspector</h2><span class="sp"></span><span class="pill"><span class="dot"></span>localhost:5173</span><button class="btn">Pick element</button><button class="btn pri">Track changes</button></div><div class="work"><div class="pane"><div class="tabs"><div class="tab on">Elements</div><div class="tab">Attributes</div><div class="tab">Accessibility</div></div><div class="scroll"><div class="tree">
+<div style="--d:0"><span class="t">&lt;div</span> <span class="a">class</span>=<span class="v">"search-widget newsearchwidget"</span><span class="t">&gt;</span></div>
+<div style="--d:1"><span class="t">&lt;div</span> <span class="a">class</span>=<span class="v">"search-body"</span><span class="t">&gt;</span></div>
+<div style="--d:2">▸ <span class="t">&lt;input</span> <span class="a">type</span>=<span class="v">"text"</span> <span class="a">id</span>=<span class="v">"q"</span><span class="t">&gt;</span></div>
+<div style="--d:2" class="sel">▾ <span class="t">&lt;button</span> <span class="a">class</span>=<span class="v">"btn-submit"</span> <span class="a">type</span>=<span class="v">"submit"</span><span class="t">&gt;</span><span class="eq">== $0</span></div>
+<div style="--d:3"><span class="tx">Search</span></div>
+<div style="--d:2"><span class="t">&lt;/button&gt;</span></div>
+<div style="--d:1"><span class="t">&lt;/div&gt;</span></div>
+<div style="--d:1">▸ <span class="t">&lt;div</span> <span class="a">id</span>=<span class="v">"searchPackageImprovedWidgetFlyingRowDiv"</span><span class="t">&gt;</span>…<span class="t">&lt;/div&gt;</span></div>
+<div style="--d:0"><span class="t">&lt;/div&gt;</span></div></div></div><div class="crumbs">div.search-widget › div.search-body › <b>button.btn-submit</b></div></div><div class="pane"><div class="tabs"><div class="tab on">Styles</div><div class="tab">Computed</div><div class="tab">Layout</div><div class="tab">Event Listeners</div></div><div class="filter"><input placeholder="Filter"><span>:hov</span><span>.cls</span><span>+</span></div><div class="scroll">
+<div class="rule"><div class="hd"><span class="selr">element.style <span class="brace">{</span></span><span class="src"></span></div><div class="brace">}</div></div>
+<div class="rule"><div class="media">@media (min-width: 900px) {</div><div class="hd"><span class="selr">#searchPackageImprovedWidgetFlyingRowDiv .btn-submit <span class="brace">{</span></span><span class="src">app.css:45162</span></div><div class="decl "><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ed">0px</span>;</div><div class="brace">}<br>}</div></div>
+<div class="rule"><div class="hd"><span class="selr">.newsearchwidget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:111361</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">2px</span>;</div><div class="decl "><span class="cb"></span><span class="p">background</span>:&nbsp;<span class="sw" style="background:rgb(53,114,161)"></span><span class="val ">rgb(53, 114, 161)</span>;</div><div class="decl "><span class="cb"></span><span class="p">border-radius</span>:&nbsp;<span class="val ">5px</span>;</div><div class="decl "><span class="cb"></span><span class="p">opacity</span>:&nbsp;<span class="val ">1</span>;</div><div class="brace">}</div></div>
+<div class="rule"><div class="media">@media (min-width: 900px) {</div><div class="hd"><span class="selr">.search-widget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:23714</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">26px</span>;</div><div class="brace">}<br>}</div></div>
+<div class="rule"><div class="hd"><span class="selr">.search-widget .search-body .btn-submit <span class="brace">{</span></span><span class="src">app.css:23134</span></div><div class="decl over"><span class="cb"></span><span class="p">margin-top</span>:&nbsp;<span class="val ">7px</span>;</div><div class="decl "><span class="cb"></span><span class="p">height</span>:&nbsp;<span class="val ">40px</span>;</div><div class="decl "><span class="cb"></span><span class="p">font-size</span>:&nbsp;<span class="val ">18px</span>;</div><div class="brace">}</div></div>
+<div class="boxm"><div class="m">margin 0<div class="b">border 0<div class="pd">padding 8 16<div class="c">96 × 40</div></div></div></div></div></div></div></div></div></div>
+ <div class="notes"><div><strong>Type</strong>Inter 12.5px, JetBrains Mono for code</div><div><strong>Colour</strong>Ink navy chrome, teal accent, clear pane cards</div><div><strong>Navigation</strong>Persistent labelled sidebar with counts, strong active state</div><div><strong>Best for</strong>Product feel; clearest hierarchy for non-DevTools pages</div></div></section>
+
+
+</body></html>

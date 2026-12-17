@@ -1,0 +1,12 @@
+export type Project = {id:string;name:string;description?:string;createdAt:number;updatedAt:number;activeEnvironmentId:string};
+export type Environment = {id:string;projectId:string;name:string;baseUrl:string;apiBaseUrl:string;variables:Record<string,string>;headers?:Record<string,string>;authType?:'none'|'bearer'|'basic'|'custom';authToken?:string;notes?:string};
+export type InputField = {id:string;label:string;fieldName?:string;selector:string;value:string;type:string;placeholder?:string;required?:boolean;checked?:boolean;included?:boolean;generator?:string;formId?:string;formLabel?:string;formSelector?:string;groupName?:string;options?:Array<{label:string;value:string}>;optionText?:string;min?:number;max?:number;minLength?:number;maxLength?:number;pattern?:string};
+export type TestDataSet = {id:string;name:string;values:Record<string,{value:string;checked?:boolean}>;updatedAt:number};
+export type ValidationResult = {id:string;name:string;status:'passed'|'failed'|'skipped';details:string;fieldLabel?:string;selector?:string};
+export type TestRun = {id:string;profileId:string;profileName:string;startedAt:number;finishedAt:number;results:ValidationResult[];datasetReports:Array<{datasetName:string;done:number;failed:number;details:string}>;screenshotDataUrl?:string};
+export type TestScenario = {id:string;name:string;datasetId:string;createdAt:number};
+export type InputProfile = {id:string;projectId:string;name:string;fields:InputField[];datasets?:TestDataSet[];testRuns?:TestRun[];scenarios?:TestScenario[];updatedAt:number};
+export type Snippet = {id:string;projectId:string;name:string;language:string;code:string;updatedAt:number};
+export type WorkflowStep = {id:string;action:'click'|'input'|'select'|'scroll'|'wait'|'fillProfile';selector:string;value?:string;checked?:boolean;waitMs?:number;url?:string;optionText?:string;profileId?:string;datasetId?:string;label?:string;continueOnError?:boolean;fields?:any[];text?:string;context?:string;optional?:boolean};
+export type Workflow = {id:string;projectId:string;environmentId:string;name:string;steps:WorkflowStep[];updatedAt:number};
+export type ChangeRecord = {id:string;tabId:number;selector:string;kind:string;property?:string;before?:string;after?:string;timestamp:number};

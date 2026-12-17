@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Smart fill test</title><script src="/dist/listeners.js"></script>
+<style>body{font:14px sans-serif;padding:20px}.ac{position:relative;width:300px;margin-bottom:16px}.list{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #ccc;z-index:5}.list div{padding:6px;cursor:pointer}.list div:hover{background:#eef}.dd{border:1px solid #999;padding:6px;width:200px;cursor:pointer;margin-bottom:16px}.menu{border:1px solid #ccc;width:200px}.menu span{display:block;padding:5px}</style></head>
+<body>
+<form id="f">
+<label>City <div class="ac"><input id="city" autocomplete="off" placeholder="Type 3 letters"><div class="list" id="citylist" hidden></div></div></label>
+<input type="hidden" id="cityCode">
+<label>Destination <div class="ac"><input id="dest" autocomplete="off"><div class="list" id="destlist" hidden></div></div></label>
+<label>From <input id="from"></label><label>Date <input id="dep" readonly class="hasDatepicker"></label><div id="cal" class="ui-datepicker" hidden><a href="#">1</a><a href="#">2</a></div>
+<label>Size <div class="dd" id="size" tabindex="0">Choose…</div></label><div id="sizemenu" class="menu" hidden><span>Small</span><span>Medium</span><span>Large</span></div>
+<label>Country <select id="country"><option value="">-</option><option value="in">India</option><option value="us">United States</option></select></label>
+<label><input type="checkbox" id="agree"> Agree</label>
+<label>Email <input id="email" type="email"></label>
+</form>
+<script>
+(()=>{const cities=['New Delhi','New York City','Newark','Bengaluru','Chennai','Mumbai'];
+const city=document.getElementById('city'),list=document.getElementById('citylist');let t;
+city.addEventListener('input',()=>{clearTimeout(t);list.hidden=true;document.getElementById('cityCode').value='';if(city.value.length<3)return;t=setTimeout(()=>{const m=cities.filter(c=>c.toLowerCase().includes(city.value.toLowerCase()));list.innerHTML=m.map(c=>`<div>${c}</div>`).join('');list.hidden=!m.length;},350)});
+list.addEventListener('mousedown',e=>{if(e.target.parentElement!==list)return;e.preventDefault();city.value=e.target.textContent;document.getElementById('cityCode').value=e.target.textContent.slice(0,3).toUpperCase();list.hidden=true;});
+const size=document.getElementById('size'),menu=document.getElementById('sizemenu');
+size.addEventListener('click',()=>{menu.hidden=!menu.hidden});
+menu.addEventListener('click',e=>{if(e.target.tagName==='SPAN'){size.textContent=e.target.textContent;menu.hidden=true}});})();
+
+(()=>{const places=[["New Orleans","Louisiana, United States of America"],["Orlando","Florida, United States of America"],["Orland Park","Illinois, United States of America"],["East Orland","Maine, United States of America"],["Orlando Beach","Florida, United States of America"]];const d=document.getElementById("dest"),l=document.getElementById("destlist");let t;d.addEventListener("input",()=>{clearTimeout(t);if(d.value.length<3){l.hidden=true;return;}const q=d.value.toLowerCase();t=setTimeout(()=>{const m=places.filter(p=>p[0].toLowerCase().includes(q)).slice(0,3);l.innerHTML=m.map(p=>`<div><b>${p[0]}</b><br><small>${p[1]}</small></div>`).join("");l.hidden=!m.length;},2500)});l.addEventListener("click",e=>{const it=e.target.closest("#destlist>div");if(!it)return;d.value=it.innerText.replace(/\n/g," ");d.dataset.picked="yes";l.hidden=true;});})();
+
+(()=>{const fr=document.getElementById("from");fr.addEventListener("blur",()=>setTimeout(()=>{if(!fr.dataset.ok)fr.value=""},100));fr.addEventListener("change",()=>{fr.dataset.ok=fr.value?"1":""});const dep=document.getElementById("dep"),cal=document.getElementById("cal");dep.addEventListener("click",()=>cal.hidden=false);})();
+</script>
+<script>
+window.__listeners=[];window.chrome={runtime:{id:'x',onMessage:{addListener:l=>__listeners.push(l)},sendMessage:async()=>({})},storage:{local:{get:(k,cb)=>{cb&&cb({});return Promise.resolve({})},set:(o,cb)=>{cb&&cb();return Promise.resolve()}},onChanged:{addListener(){}}}};
+window.dtk=(msg)=>new Promise(r=>{const ret=__listeners[0](msg,{},r);});
+</script>
+<script>document.write(`<script src="/dist/content.js?v=${Date.now()}"><\/script>`)</script>
+</body></html>
