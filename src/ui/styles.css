@@ -1653,3 +1653,7 @@ button.bm-v:hover{background:rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,
 .ang-num{align-items:center}
 .ang-num select{flex:none;width:64px}
 .ang-num select{width:76px;padding-left:8px;padding-right:18px}.vt-font-row select{padding-left:4px;padding-right:16px}
+
+/* drag-to-select rows */
+.dt-scroll.drag-selecting,.dt-scroll.drag-selecting *{user-select:none!important;cursor:default}
+.dt-scroll.drag-selecting input{pointer-events:none}
