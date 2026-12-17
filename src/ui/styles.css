@@ -1715,3 +1715,25 @@ tr:hover .net-row-edit,.net-row-edit:focus-visible{opacity:1}
  .runner-grid.three>.runner-pane{min-height:0;display:flex;flex-direction:column}
  .runner-grid.three>.runner-pane>.dt-scroll{flex:1 1 auto;min-height:0;overflow:auto}
 }
+
+/* API runner v2: compact, request above, resizable response below */
+.runner{gap:6px;padding:8px;overflow:hidden}
+.runner-line{display:flex;gap:6px;align-items:center}
+.runner-line select{flex:none;width:96px}.runner-line input{flex:1 1 auto;min-width:0}
+.runner-saved-btn{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.runner-saved-menu{right:0;left:auto;width:min(340px,80vw);max-height:340px;overflow:auto;padding:0}
+.runner-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-height:22px;flex-wrap:wrap}
+.runner-meta code{margin-left:6px;font-size:11px}.runner-meta .dt-check{font-size:12px;white-space:nowrap}
+.runner-split{flex:1 1 auto;min-height:0;display:grid;grid-template-rows:minmax(90px,1fr) 6px var(--run-resp,minmax(200px,58%));border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.runner-split>.runner-pane{display:flex;flex-direction:column;min-height:0;border:0}
+.runner-split .dt-scroll{flex:1 1 auto;min-height:0;overflow:auto}
+.runner-request .dt-editor-body{padding:0}.runner-request .dt-editor-body>*{height:100%;min-height:80px;border:0;border-radius:0}
+.runner-format{margin-right:6px;font-size:12px}
+.runner-resizer{cursor:row-resize}.runner-resizer::after{inset:2px 0}.runner-resizer:hover::after,.runner-resizer:active::after{inset:1px 0}
+.runner-split .runner-result{border-left:0}
+.runner-meta>.icon-btn{width:26px;height:26px}
+.runner-meta .runner-saved-btn{height:26px;padding:0 8px;font-size:12px}
+.runner-meta .runner-saved-menu{left:0;right:auto}
+.runner-env{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 140px}
+.runner-request .dt-editor-body textarea{resize:none}
+.runner-line,.runner-meta{flex:none}
