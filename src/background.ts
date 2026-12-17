@@ -513,6 +513,14 @@ chrome.runtime.onMessage.addListener((raw:unknown,sender,sendResponse)=>{
    sendResponse({ok:true});
   })();return true;
  }
+ if(msg.type==='NETWORK_CLEAR'){
+  // Clear inside the write queue so a pending save cannot bring the old requests back.
+  networkWriteQueue=networkWriteQueue.then(async()=>{
+   clearTimeout(networkFlushTimer);networkPending.clear();networkCache=[];
+   networkSelfWrite=true;try{await chrome.storage.local.set({devtoolkitNetwork:[]});}finally{networkSelfWrite=false;}
+  }).catch(()=>{});
+  void networkWriteQueue.then(()=>sendResponse({ok:true}));return true;
+ }
  if(msg.type==='PAGE_HOOK_EVENT'){
   const tabId=sender.tab?.id;const d=(msg as any).event||{};
   if(tabId!==undefined&&d.kind==='net'){
