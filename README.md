@@ -8,7 +8,7 @@ Built with React, TypeScript and Vite as a Manifest V3 extension.
 
 ### Option 1: from a zip (no build needed)
 
-1. Get `DevToolkit-<version>.zip` (a built copy of the extension) and unzip it to a folder you'll keep. Chrome loads the extension from that folder, so don't delete it.
+1. Download `DevToolkit-<version>.zip` from the [latest release](https://github.com/RameshNR/chrome-developer-toolkit/releases/latest) and unzip it to a folder you'll keep. Chrome loads the extension from that folder, so don't delete it.
 2. Open `chrome://extensions` in Chrome.
 3. Turn on **Developer mode** (top-right switch).
 4. Click **Load unpacked** and choose the unzipped folder, the one that contains `manifest.json`.
