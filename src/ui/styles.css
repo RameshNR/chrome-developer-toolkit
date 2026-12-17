@@ -1783,3 +1783,39 @@ tr:hover .net-row-edit,.net-row-edit:focus-visible{opacity:1}
 .app.dark ::-webkit-scrollbar-thumb:hover{background:#5a5d64;background-clip:content-box}
 .app.dark ::-webkit-scrollbar-track{background:transparent}
 .app.dark .snippet-auto.on{background:#1b2a40}
+
+/* ---------- per-tool colours (sidebar, dashboard, page header) ---------- */
+.app{--t-dash:#5f6368;--t-form:#00796b;--t-elements:#0b57d0;--t-changes:#b06000;--t-watch:#8430ce;--t-network:#1967d2;--t-workflow:#137333;--t-data:#a142f4;--t-utils:#5f6368;--t-snippets:#c26401;--t-site:#d93025;--t-cache:#e8710a;--t-projects:#3c4043;--t-soft-mix:88%}
+.app.dark{--t-dash:#bdc1c6;--t-form:#4fd1c0;--t-elements:#8ab4f8;--t-changes:#fdd663;--t-watch:#d7aefb;--t-network:#7cacf8;--t-workflow:#81c995;--t-data:#c58af9;--t-utils:#bdc1c6;--t-snippets:#fcad70;--t-site:#f28b82;--t-cache:#fbbc64;--t-projects:#bdc1c6;--t-soft-mix:80%}
+[data-tool=dash]{--t:var(--t-dash)}[data-tool=form]{--t:var(--t-form)}[data-tool=elements]{--t:var(--t-elements)}[data-tool=changes]{--t:var(--t-changes)}[data-tool=watch]{--t:var(--t-watch)}[data-tool=network]{--t:var(--t-network)}[data-tool=workflow]{--t:var(--t-workflow)}[data-tool=data]{--t:var(--t-data)}[data-tool=utils]{--t:var(--t-utils)}[data-tool=snippets]{--t:var(--t-snippets)}[data-tool=site]{--t:var(--t-site)}[data-tool=cache]{--t:var(--t-cache)}[data-tool=projects]{--t:var(--t-projects)}
+.nav-item[data-tool]>svg,.hnav-item[data-tool]>svg{color:var(--t)}
+.nav-item[data-tool].active,.hnav-item[data-tool].active{background:color-mix(in srgb,var(--t) 14%,transparent);color:var(--text)}
+.nav-item[data-tool].active{box-shadow:inset 3px 0 0 var(--t)}
+.action-row[data-tool]>svg:first-child{color:var(--t);background:color-mix(in srgb,var(--t) 13%,transparent);border-radius:8px;padding:6px;width:28px;height:28px;box-sizing:border-box;flex:none}
+.action-row[data-tool]:hover{background:color-mix(in srgb,var(--t) 7%,var(--bg))}
+.action-row[data-tool]:hover .action-go{color:var(--t)}
+.count[data-tool]{border-top:3px solid color-mix(in srgb,var(--t) 70%,transparent)}
+.count[data-tool] b{color:var(--t)}
+.main[data-tool] .top h1,.main[data-tool]>header h1{display:flex;align-items:center;gap:8px}
+.main[data-tool] .top h1::before,.main[data-tool]>header h1::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--t)}
+.main[data-tool] .section-heading h3{color:var(--text)}
+.main[data-tool] .section-heading{border-left:3px solid var(--t);padding-left:10px}
+.main[data-tool] .dt-tab.active{box-shadow:inset 0 -2px 0 var(--t)}
+.main[data-tool] .panel:hover{border-color:color-mix(in srgb,var(--t) 35%,var(--line))}
+.main[data-tool] .dt-empty-state svg{color:var(--t)}
+.main[data-tool] .topbar h1{display:flex;align-items:center;gap:8px}
+.main[data-tool] .topbar h1::before{content:"";width:4px;height:16px;border-radius:2px;background:var(--t);flex:none}
+/* shared states, tinted on every page */
+.report-dot.success{background:var(--ok)}.report-dot.warning{background:var(--warn)}.report-dot.failed{background:var(--err)}
+.utility-output.error{color:var(--err);background:var(--err-soft);border-color:color-mix(in srgb,var(--err) 35%,var(--line))}
+.watch-event{border-left:3px solid var(--t-watch)}.watch-event.is-css{border-left-color:var(--t-elements)}
+.target-strip.is-ok{box-shadow:inset 3px 0 0 var(--ok)}.target-strip.is-off{box-shadow:inset 3px 0 0 var(--warn)}
+.recording-indicator.active{color:var(--err);background:var(--err-soft);border-radius:10px;padding:1px 8px}
+.project-card.selected,.environment-card.active{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.main[data-tool] .primary:not(:disabled){background:var(--accent);border-color:var(--accent)}
+.main[data-tool] .count-row .count:hover{background:color-mix(in srgb,var(--t) 7%,var(--bg))}
+.main[data-tool] .seg button.on{background:color-mix(in srgb,var(--t) 16%,var(--bg));color:var(--text);border-color:color-mix(in srgb,var(--t) 45%,var(--line))}
+.main[data-tool] .dt-check input,.main[data-tool] input[type=checkbox]{accent-color:var(--t)}
+.main[data-tool] .dt-kind{color:var(--t)}
+.main[data-tool] .dt-kind[class*=" k-"]{color:inherit}
+.main[data-tool] .dt-kind.k-click{color:var(--k-click)}.main[data-tool] .dt-kind.k-input,.main[data-tool] .dt-kind.k-select{color:var(--k-type)}.main[data-tool] .dt-kind.k-dialog{color:var(--k-dialog)}.main[data-tool] .dt-kind.k-reload{color:var(--k-reload)}.main[data-tool] .dt-kind.k-wait{color:var(--k-wait)}.main[data-tool] .dt-kind.k-fillProfile{color:var(--k-fill)}
