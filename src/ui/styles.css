@@ -1819,3 +1819,28 @@ tr:hover .net-row-edit,.net-row-edit:focus-visible{opacity:1}
 .main[data-tool] .dt-kind{color:var(--t)}
 .main[data-tool] .dt-kind[class*=" k-"]{color:inherit}
 .main[data-tool] .dt-kind.k-click{color:var(--k-click)}.main[data-tool] .dt-kind.k-input,.main[data-tool] .dt-kind.k-select{color:var(--k-type)}.main[data-tool] .dt-kind.k-dialog{color:var(--k-dialog)}.main[data-tool] .dt-kind.k-reload{color:var(--k-reload)}.main[data-tool] .dt-kind.k-wait{color:var(--k-wait)}.main[data-tool] .dt-kind.k-fillProfile{color:var(--k-fill)}
+/* ---------- one accent: neutral greys, blue only for active and selected ---------- */
+.app,.app.dark{--t-dash:var(--accent);--t-form:var(--accent);--t-elements:var(--accent);--t-changes:var(--accent);--t-watch:var(--accent);--t-network:var(--accent);--t-workflow:var(--accent);--t-data:var(--accent);--t-utils:var(--accent);--t-snippets:var(--accent);--t-site:var(--accent);--t-cache:var(--accent);--t-projects:var(--accent)}
+.app{--sel-bg:#e8f0fe;--sel-line:#aecbfa;--sel-ink:#0b57d0}
+.app.dark{--sel-bg:#1f2d44;--sel-line:#3b5a8a;--sel-ink:#a8c7fa}
+.nav-item[data-tool]>svg,.hnav-item[data-tool]>svg{color:var(--muted)}
+.nav-item[data-tool]:hover>svg,.hnav-item[data-tool]:hover>svg{color:var(--text)}
+.nav-item[data-tool].active,.hnav-item[data-tool].active{background:var(--sel-bg);color:var(--sel-ink);box-shadow:none}
+.nav-item[data-tool].active>svg,.hnav-item[data-tool].active>svg{color:var(--sel-ink)}
+.nav-item[data-tool].active{box-shadow:inset 3px 0 0 var(--sel-ink)}
+.action-row[data-tool]>svg:first-child{color:var(--sel-ink);background:var(--sel-bg)}
+.action-row[data-tool]:hover{background:var(--bg-sunken)}
+.count[data-tool]{border-top:0}.count[data-tool] b{color:var(--text)}
+.main[data-tool] .count-row .count:hover{background:var(--bg-sunken)}
+.main[data-tool] .section-heading{border-left:0;padding-left:0}
+.main[data-tool] .topbar h1::before{display:none}
+.main[data-tool] .panel:hover{border-color:var(--line)}
+.main[data-tool] .dt-empty-state svg{color:var(--faint)}
+.main[data-tool] .dt-kind{color:var(--text-2)}
+/* segmented choices (Allow / Ask / Block, filters): blue selection */
+.seg button.on,.main[data-tool] .seg button.on{background:var(--sel-bg);color:var(--sel-ink);border-color:var(--sel-line);font-weight:600}
+.panel:has(.seg){border-color:var(--line)}
+/* workflow steps and snippet badges stay quiet */
+.wf-step,.wf-step[class*=" wf-"]{border-left-color:transparent!important}
+.dt-kind[class*=" k-"],.main[data-tool] .dt-kind[class*=" k-"]{color:var(--text-2)!important}
+.snippet-lang.lang-js,.snippet-lang.lang-css,.dark .snippet-lang.lang-js,.dark .snippet-lang.lang-css{color:var(--muted);background:var(--bg-sunken)}
