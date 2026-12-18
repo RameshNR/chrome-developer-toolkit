@@ -1844,3 +1844,11 @@ tr:hover .net-row-edit,.net-row-edit:focus-visible{opacity:1}
 .wf-step,.wf-step[class*=" wf-"]{border-left-color:transparent!important}
 .dt-kind[class*=" k-"],.main[data-tool] .dt-kind[class*=" k-"]{color:var(--text-2)!important}
 .snippet-lang.lang-js,.snippet-lang.lang-css,.dark .snippet-lang.lang-js,.dark .snippet-lang.lang-css{color:var(--muted);background:var(--bg-sunken)}
+
+/* close buttons on detail panes */
+.pane-close{width:26px;height:26px;padding:0;display:inline-grid;place-items:center;border-radius:var(--r);color:var(--muted);flex:none;align-self:center}
+.pane-close:hover{background:var(--bg-hover);color:var(--text)}
+.net-detail-tabs .pane-close{margin-right:4px}
+.runner-clear{height:26px;padding:0 8px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.runner-split.resp-closed{grid-template-rows:minmax(90px,1fr) 0 0}
+.runner-split.resp-closed>.runner-resizer,.runner-split.resp-closed>.runner-result{display:none}
