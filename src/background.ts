@@ -521,6 +521,16 @@ chrome.runtime.onMessage.addListener((raw:unknown,sender,sendResponse)=>{
   }).catch(()=>{});
   void networkWriteQueue.then(()=>sendResponse({ok:true}));return true;
  }
+ if(msg.type==='MAIN_WORLD_CLICK'){
+  // javascript: links run only when the click comes from the page's own world, not a content script.
+  const tabId=sender.tab?.id;if(tabId===undefined){sendResponse({ok:false});return;}
+  void chrome.scripting.executeScript({target:{tabId,frameIds:[sender.frameId??0]},world:'MAIN',args:[String((msg as any).token||'')],func:(tok:string)=>{
+   const el=document.querySelector('[data-dtk-click="'+tok+'"]') as HTMLElement|null;if(!el)return false;el.removeAttribute('data-dtk-click');
+   const o={bubbles:true,cancelable:true,composed:true,view:window};
+   el.dispatchEvent(new PointerEvent('pointerdown',o));el.dispatchEvent(new MouseEvent('mousedown',o));el.dispatchEvent(new PointerEvent('pointerup',o));el.dispatchEvent(new MouseEvent('mouseup',o));el.click();return true;
+  }}).then(([r])=>sendResponse({ok:Boolean(r?.result)})).catch(e=>sendResponse({ok:false,error:String(e)}));
+  return true;
+ }
  if(msg.type==='PAGE_HOOK_EVENT'){
   const tabId=sender.tab?.id;const d=(msg as any).event||{};
   if(tabId!==undefined&&d.kind==='net'){

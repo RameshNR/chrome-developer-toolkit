@@ -9,7 +9,11 @@
   const proto = EventTarget.prototype;
   const add = proto.addEventListener, rem = proto.removeEventListener;
   const flags = (o: any) => typeof o === 'boolean' ? { capture: o, once: false, passive: false } : { capture: Boolean(o?.capture), once: Boolean(o?.once), passive: Boolean(o?.passive) };
+  // Sites can forbid 'unload' listeners (Permissions-Policy). Chrome would then blame this file
+  // for the page's own call, so a forbidden 'unload' is dropped here, which is what Chrome does anyway.
+  const unloadBlocked = (() => { try { const fp = (document as any).featurePolicy || (document as any).permissionsPolicy; return fp?.allowsFeature ? !fp.allowsFeature('unload') : false; } catch { return false; } })();
   proto.addEventListener = function (this: EventTarget, type: string, fn: any, options?: any) {
+    if (type === 'unload' && unloadBlocked) return;
     try {
       if (fn && !String(type).startsWith('__dtk')) {
         const list = registry.get(this) || [];

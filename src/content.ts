@@ -1354,7 +1354,10 @@ chrome.runtime.onMessage.addListener((msg,_sender,respond)=>{
       try{el=await (s.action==='click'?Promise.race([findTarget(),sleepFor(looksLikePicker?4000:s.optional?8000:25000).then(()=>{throw new Error('timeout')})]) as Promise<HTMLElement>:findTarget());}
       catch(err){if(s.action==='click'){respond({ok:true,warning:looksLikePicker?'Date picker item was not found, so this click was skipped. The date is entered by the next typing step.':`Element ${s.selector} was not found, so this click was skipped.`});return;}throw err;}
       el.scrollIntoView({block:'center'});
-      if(s.action==='click'){realClick(el);if((s as any).__posFallback){await sleepFor(120);respond({ok:true,warning:`No element with the text "${String(s.text).slice(0,60)}" was found, so the element in the recorded position was clicked instead ("${ownText(el).slice(0,60)}").`});return;}if((s as any).__ctxMiss){await sleepFor(120);respond({ok:true,warning:`Could not find "${s.context}" on this page, so the item in the recorded position was clicked instead.`});return;}}
+      if(s.action==='click'){
+        const jsLink=el.closest('a[href^="javascript:" i]');
+        if(jsLink){const tok=Math.random().toString(36).slice(2);el.setAttribute('data-dtk-click',tok);const r=await safeSend({type:'MAIN_WORLD_CLICK',token:tok}).catch(()=>null);if(!r?.ok){el.removeAttribute('data-dtk-click');realClick(el);}}
+        else realClick(el);if((s as any).__posFallback){await sleepFor(120);respond({ok:true,warning:`No element with the text "${String(s.text).slice(0,60)}" was found, so the element in the recorded position was clicked instead ("${ownText(el).slice(0,60)}").`});return;}if((s as any).__ctxMiss){await sleepFor(120);respond({ok:true,warning:`Could not find "${s.context}" on this page, so the item in the recorded position was clicked instead.`});return;}}
       else if(s.action==='scroll'){window.scrollTo({top:Number(s.value)||0,behavior:'instant' as ScrollBehavior});}
       else if(s.action==='input'||s.action==='select'){
         if(!isShown(el)&&!(el instanceof HTMLSelectElement)&&!(el instanceof HTMLInputElement&&['checkbox','radio'].includes(el.type))){await sleepFor(60);respond({ok:true,warning:`Field ${s.selector} is hidden, so typing into it was skipped (the site fills it itself).`});return;}
