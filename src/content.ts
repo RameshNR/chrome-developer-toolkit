@@ -89,7 +89,8 @@ function selectorFor(el:Element){
  const parts:string[]=[];let n:Element|null=el;
  while(n&&n!==document.documentElement&&parts.length<8){
   let part=n.tagName.toLowerCase();const nid=(n as HTMLElement).id;let anchored=false;
-  if(nid&&!isDynamicToken(nid)){part='#'+CSS.escape(nid);anchored=true;}
+  if(nid&&!isDynamicToken(nid)&&unique('#'+CSS.escape(nid))){part='#'+CSS.escape(nid);anchored=true;}
+   else if(nid&&!isDynamicToken(nid)){part+='#'+CSS.escape(nid);} // the site repeats this id: keep climbing to tell the copies apart
   else{
    const stable=STABLE_ATTRS.map(at=>[at,n!.getAttribute(at)] as const).find(([,v])=>v&&v.length<80&&!isDynamicToken(v));
    const pre=nid?dynamicPrefix(nid):'';
@@ -433,6 +434,25 @@ function recordPickerResult(before:Map<Element,string>){
   before.forEach((old,el)=>{const now=(el as HTMLInputElement).value;const dateLike=/date|calendar|picker|depart|return|check-?in|check-?out/i.test(fieldDescriptor(el))||(el as HTMLElement).classList.contains('hasDatepicker')||/^\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}$/.test(now);if(el.isConnected&&now!==old&&dateLike&&isShown(el)){changed=true;const selector=selectorFor(el);const last=steps.at(-1);const step={id:crypto.randomUUID(),action:'input',selector,value:now,fallbackFor:'picker',at:Date.now()};if(last?.action==='input'&&last.selector===selector)steps[steps.length-1]={...last,...step};else steps.push(step);}});
   if(changed)safeStorageSet({recordingSteps:steps,recording:true,lastRecordedUrl});
  },400);
+}
+/** Keyboard shortcuts and special keys: Ctrl/Alt/Meta combos, Enter, Escape, arrows, F-keys, Delete. Plain typing is recorded as "Type". */
+const SPECIAL_KEYS=/^(Enter|Escape|Tab|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|Delete|Backspace|F\d{1,2})$/;
+function keyCodeFor(k:string){const m:Record<string,number>={Enter:13,Escape:27,Tab:9,Backspace:8,Delete:46,ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,PageUp:33,PageDown:34,Home:36,End:35,' ':32};if(m[k])return m[k];if(/^F\d{1,2}$/.test(k))return 111+Number(k.slice(1));return k.length===1?k.toUpperCase().charCodeAt(0):0;}
+function recordKey(ev:Event){
+ const e=ev as KeyboardEvent;if(!recording||!e.isTrusted||e.repeat)return;
+ if(['Control','Shift','Alt','Meta'].includes(e.key))return;
+ const t=e.target as HTMLElement;if(t?.closest?.('[data-devtoolkit-ui]'))return;
+ const combo=e.ctrlKey||e.metaKey||e.altKey;
+ const typing=t&&(t instanceof HTMLInputElement||t instanceof HTMLTextAreaElement||t.isContentEditable);
+ // In a text field, plain Backspace/Delete/arrows/Home/End are part of typing; keep Enter, Escape, Tab and combos.
+ if(!combo&&!SPECIAL_KEYS.test(e.key))return;
+ if(!combo&&typing&&/^(Backspace|Delete|ArrowLeft|ArrowRight|Home|End)$/.test(e.key))return;
+ // Ctrl+C / Ctrl+V / Ctrl+A / Ctrl+Z inside fields are editing, already captured as typing.
+ if(combo&&typing&&/^[acvxyz]$/i.test(e.key)&&!e.altKey)return;
+ const onPage=!t||t===document.body||t===document.documentElement;
+ const currentUrl=location.href;const url=(steps.length===0||currentUrl!==lastRecordedUrl)?currentUrl:undefined;lastRecordedUrl=currentUrl;
+ steps.push({id:crypto.randomUUID(),action:'key',key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,alt:e.altKey,meta:e.metaKey,selector:onPage?'':selectorFor(t),url,at:Date.now()});
+ safeStorageSet({recordingSteps:steps,recording:true,lastRecordedUrl});
 }
 function record(e:Event){if(!recording)return;
  // Clicks made by page scripts (for example a temporary link the site clicks to navigate) are not the user's.
@@ -1029,7 +1049,7 @@ safeSend({type:'WORKFLOW_RECORDING_STATUS'}).then(status=>{
    lastRecordedUrl=String(state.lastRecordedUrl||location.href);
    const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
    if(nav?.type==='reload'&&steps.at(-1)?.reloadOf!==performance.timeOrigin){steps.push({id:crypto.randomUUID(),action:'reload',selector:'',url:location.href,reloadOf:performance.timeOrigin,at:Date.now()});lastRecordedUrl=location.href;safeStorageSet({recordingSteps:steps,recording:true,lastRecordedUrl});}
-   window.addEventListener('mousedown',record,true);window.addEventListener('click',record,true);window.addEventListener('input',record,true);window.addEventListener('change',record,true);
+   window.addEventListener('mousedown',record,true);window.addEventListener('click',record,true);window.addEventListener('input',record,true);window.addEventListener('change',record,true);window.addEventListener('keydown',recordKey,true);
   });
  }
 }).catch(()=>{});
@@ -1081,7 +1101,7 @@ chrome.runtime.onMessage.addListener((msg,_sender,respond)=>{
   if(msg.type==='FORM_SCAN_STOP'){stopFormFieldScan();respond({ok:true});return;}
   if(msg.type==='DEVTOOLKIT_DOCK'){if(msg.pinned)dockPinned=true;dockPanel(msg.position,msg.url);respond({ok:true});return;}
   if(msg.type==='DEVTOOLKIT_ACTION'){if(msg.action==='pick')startPicker();
-   if(msg.action==='select-context'){const t=(window as any).__dtkContextTarget as Element|undefined;const el=t instanceof Element?t:t&&(t as any).parentElement;if(!el||el===document.documentElement){respond({ok:false,error:'Nothing to select'});return;}selectElement(el);respond({ok:true,selector:lastSelectedSelector});return;}if(msg.action==='record'){recording=!recording;if(recording){steps=[];lastRecordedUrl=location.href;window.addEventListener('mousedown',record,true);window.addEventListener('click',record,true);window.addEventListener('input',record,true);window.addEventListener('change',record,true);safeStorageSet({recordingSteps:[],recording:true,lastRecordedUrl});safeSend({type:'WORKFLOW_RECORDING_STARTED'})}else{window.removeEventListener('mousedown',record,true);window.removeEventListener('click',record,true);window.removeEventListener('input',record,true);window.removeEventListener('change',record,true);safeStorageSet({recordingSteps:steps,recording:false,lastRecordedUrl});safeSend({type:'WORKFLOW_RECORDING_STOPPED'})}}respond({ok:true,recording});}
+   if(msg.action==='select-context'){const t=(window as any).__dtkContextTarget as Element|undefined;const el=t instanceof Element?t:t&&(t as any).parentElement;if(!el||el===document.documentElement){respond({ok:false,error:'Nothing to select'});return;}selectElement(el);respond({ok:true,selector:lastSelectedSelector});return;}if(msg.action==='record'){recording=!recording;if(recording){steps=[];lastRecordedUrl=location.href;window.addEventListener('mousedown',record,true);window.addEventListener('click',record,true);window.addEventListener('input',record,true);window.addEventListener('change',record,true);window.addEventListener('keydown',recordKey,true);safeStorageSet({recordingSteps:[],recording:true,lastRecordedUrl});safeSend({type:'WORKFLOW_RECORDING_STARTED'})}else{window.removeEventListener('mousedown',record,true);window.removeEventListener('click',record,true);window.removeEventListener('input',record,true);window.removeEventListener('change',record,true);window.removeEventListener('keydown',recordKey,true);safeStorageSet({recordingSteps:steps,recording:false,lastRecordedUrl});safeSend({type:'WORKFLOW_RECORDING_STOPPED'})}}respond({ok:true,recording});}
   if(msg.type==='INSPECT_SELECTED'){
     const el=selected;
     if(!el){safeStorageGet('selectedElement',x=>respond(x.selectedElement||null));return true;}
@@ -1332,6 +1352,20 @@ chrome.runtime.onMessage.addListener((msg,_sender,respond)=>{
   if(msg.type==='READ_STORAGE'){const storage=msg.kind==='sessionStorage'?sessionStorage:localStorage;respond(Object.keys(storage).map(k=>[k,storage.getItem(k)]));}
   if(msg.type==='REPLAY_STEP'){
     const s=msg.step;
+    if(s.action==='key'){void (async()=>{
+      let target:HTMLElement=document.activeElement as HTMLElement||document.body;
+      if(s.selector){const found=await waitFor(()=>{try{return [...document.querySelectorAll<HTMLElement>(s.selector)].find(isShown)||null}catch{return null}},8000,150);if(found){target=found;try{found.focus({preventScroll:false})}catch{}}}
+      if(!target||target===document.documentElement)target=document.body;
+      const init:KeyboardEventInit={key:s.key,code:s.code||'',ctrlKey:Boolean(s.ctrl),shiftKey:Boolean(s.shift),altKey:Boolean(s.alt),metaKey:Boolean(s.meta),bubbles:true,cancelable:true,composed:true,keyCode:keyCodeFor(s.key)} as any;
+      const down=new KeyboardEvent('keydown',init);Object.defineProperty(down,'keyCode',{get:()=>keyCodeFor(s.key)});Object.defineProperty(down,'which',{get:()=>keyCodeFor(s.key)});
+      const go=target.dispatchEvent(down);
+      if(go&&(s.key.length===1||s.key==='Enter'))target.dispatchEvent(new KeyboardEvent('keypress',init));
+      target.dispatchEvent(new KeyboardEvent('keyup',init));
+      // Enter in a form field submits the form, as a real key press would, unless the page handled it.
+      if(go&&s.key==='Enter'&&!s.ctrl&&!s.alt&&!s.meta&&(target instanceof HTMLInputElement)&&target.form){try{target.form.requestSubmit()}catch{}}
+      if(go&&s.key==='Escape'&&document.activeElement instanceof HTMLElement)document.activeElement.blur();
+      await sleepFor(250);respond({ok:true});
+    })().catch(err=>respond({ok:false,error:String(err)}));return true;}
     if(s.action==='wait'){setTimeout(()=>respond({ok:true}),s.waitMs||500);return true;}
     const findTarget=async()=>{
       const deadline=Date.now()+(s.optional?12000:25000); // results pages can take a while to draw filters

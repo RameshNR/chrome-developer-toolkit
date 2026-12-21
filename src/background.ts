@@ -311,7 +311,7 @@ async function runWorkflow(
     }
     if(!result?.ok)throw new Error(`Step ${index+1} (${step.action}) failed: ${result?.error||'No response from page.'}`);
     if(result.warning)warnings.push(`Step ${index+1} (${step.action} ${step.selector}): ${result.warning}`);
-    if(step.action==='click')await settleAfterWorkflowClick(tabId,beforeActionTab.url||'');
+    if(step.action==='click'||(step as any).action==='key')await settleAfterWorkflowClick(tabId,beforeActionTab.url||'');
    }
    const unexpected=hookReplay.get(tabId)?.unexpected||[];
    if(unexpected.length)warnings.push(`Answered ${unexpected.length} dialog(s) that were not recorded: ${unexpected.join('; ')}`);

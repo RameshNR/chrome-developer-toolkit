@@ -1852,3 +1852,5 @@ tr:hover .net-row-edit,.net-row-edit:focus-visible{opacity:1}
 .runner-clear{height:26px;padding:0 8px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
 .runner-split.resp-closed{grid-template-rows:minmax(90px,1fr) 0 0}
 .runner-split.resp-closed>.runner-resizer,.runner-split.resp-closed>.runner-result{display:none}
+
+.wf-kbd{font:600 11px/18px var(--font-code);padding:0 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:var(--bg-sunken);white-space:nowrap}
