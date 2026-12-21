@@ -1854,3 +1854,25 @@ tr:hover .net-row-edit,.net-row-edit:focus-visible{opacity:1}
 .runner-split.resp-closed>.runner-resizer,.runner-split.resp-closed>.runner-result{display:none}
 
 .wf-kbd{font:600 11px/18px var(--font-code);padding:0 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:var(--bg-sunken);white-space:nowrap}
+
+/* ---- UI pass: neutral secondary actions, titles that never collide, tidier toolbars ---- */
+.topbar>div:first-child{flex:1 1 auto;overflow:hidden}
+.topbar .top-actions{flex:none}
+.main[data-tool] .topbar h1{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.main .secondary:not(.danger-action):not(.on):not(.active):not([aria-pressed="true"]){color:var(--text)}
+.main .secondary:not(.danger-action):not(.on):not(.active):not([aria-pressed="true"]) svg{color:var(--muted)}
+.main .secondary:not(.danger-action):not(:disabled):hover svg{color:var(--text)}
+.cache-quick-label{flex:1 0 100%;margin:0}
+.snippet-toolbar .primary{margin-left:auto}
+.snippet-search{order:-2}
+.snippet-toolbar .primary{order:-1}
+/* The page itself lists the active environment, so the title gets the room. */
+.main[data-tool="projects"] .topbar .env-pill{display:none}
+.modal .secondary:not(.danger-action){color:var(--text)}
+/* Key steps read as one line: index, action, key, where it is pressed. */
+.wf-step.wf-key{display:flex!important}
+.wf-step.wf-key>.wf-index{width:22px}
+.wf-step.wf-key>.dt-kind,.wf-step.wf-key>.wf-kbd{flex:none}
+.wf-step.wf-key>.wf-selector,.wf-step.wf-key>.wf-note{flex:1 1 0}
+.wf-step>.wf-note{grid-column:3}
+.wf-step.wf-reload>.wf-note{white-space:normal}
